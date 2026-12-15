@@ -16,6 +16,7 @@ Coffer runs on **Stellar Testnet only**. All tokens are test tokens with no valu
 - [Names in the app and on chain](#names-in-the-app-and-on-chain)
 - [Architecture](#architecture)
 - [Deployed contracts and tokens (Stellar Testnet)](#deployed-contracts-and-tokens-stellar-testnet)
+- [Earn contracts (Ethereum Sepolia)](#earn-contracts-ethereum-sepolia)
 - [Smart contracts](#smart-contracts)
 - [Getting started locally](#getting-started-locally)
 - [Deploying on Railway](#deploying-on-railway)
@@ -238,7 +239,7 @@ Coffer uses plain names in the app. Each one matches a call on the OpenZeppelin 
 | **Frontend** | Next.js 16 (App Router) and React 19. The browser makes zero-knowledge proofs with bb.js (Barretenberg), served from `public/vendor/bb`. The browser never calls Stellar RPC directly; it uses Coffer's `/api/rpc`. |
 | **Server and indexer** | Next.js API routes on Node.js. A SQLite database (`coffer.sqlite`, via Node's built-in `node:sqlite`) stores indexed confidential-token events, the token list, Safe records and proposals, and saved proofs. It lives in `/data` when a volume is mounted, otherwise in `.data`. |
 | **Chain** | Soroban contracts on Stellar Testnet: OpenZeppelin confidential tokens, verifier, factory and auditor registry, plus Coffer's Safe contracts. The chain is the source of truth. |
-| **Contracts** | `contracts/coffer-safe` (M-of-N smart account), `contracts/coffer-swap` (swap settler) and `contracts/coffer-test-token` (mintable SEP-41 test token). |
+| **Contracts** | `contracts/coffer-safe` (M-of-N smart account), `contracts/coffer-swap` (swap settler) and `contracts/coffer-test-token` (mintable SEP-41 test token), plus `contracts/earn-evm` (Earn's price oracle and Morpho vault deploy on Ethereum Sepolia). |
 
 ### API routes
 
@@ -308,9 +309,27 @@ cUSDC and cUSDT wrap NEAR Intents testnet USDC and USDT (via [Tidepool](https://
 
 Every Coffer Safe is its own contract deployed from the Coffer Safe code above. There is no separate Safe factory.
 
+## Earn contracts (Ethereum Sepolia)
+
+Earn deposits are batched and decrypted on Stellar, routed through NEAR Intents (via [Tidepool](https://www.usetidepool.tech), the testnet version of NEAR Intents) to USDC on Ethereum Sepolia, then deposited into the Morpho vault. All addresses are in [`contracts/earn-evm/deployment.sepolia.json`](contracts/earn-evm/deployment.sepolia.json).
+
+| Contract | What it is | Address |
+| --- | --- | --- |
+| Fixed price oracle | Coffer's own contract (`contracts/earn-evm`). Always prices 1 USDT = 1 USDC. | [`0xef5d9aa00eeE03f08D9D8b78326BEE61035fBAB1`](https://sepolia.etherscan.io/address/0xef5d9aa00eeE03f08D9D8b78326BEE61035fBAB1) |
+| Coffer Earn USDC vault | Morpho VaultV2, created through Morpho's VaultV2 factory. | [`0x428c4a7b0f160e9334D4B8755bF49bD1f6753f8b`](https://sepolia.etherscan.io/address/0x428c4a7b0f160e9334D4B8755bF49bD1f6753f8b) |
+| Morpho market adapter | MorphoMarketV1AdapterV2, created through Morpho's adapter factory. Connects the vault to the market. | [`0xD83E6927eB9Bb60fe8999Ff15B3187393f63ECcb`](https://sepolia.etherscan.io/address/0xD83E6927eB9Bb60fe8999Ff15B3187393f63ECcb) |
+| Morpho Blue | Morpho's lending contract that holds the market. | [`0xd011EE229E7459ba1ddd22631eF7bF528d424A14`](https://sepolia.etherscan.io/address/0xd011EE229E7459ba1ddd22631eF7bF528d424A14) |
+| AdaptiveCurveIrm | Morpho's interest rate model for the market. | [`0x8C5dDCD3F601c91D1BF51c8ec26066010ACAbA7c`](https://sepolia.etherscan.io/address/0x8C5dDCD3F601c91D1BF51c8ec26066010ACAbA7c) |
+| VaultV2 factory | Morpho's factory that created the vault. | [`0xb3fE2D5f8Af90f194B01db546397058Fcebb85D1`](https://sepolia.etherscan.io/address/0xb3fE2D5f8Af90f194B01db546397058Fcebb85D1) |
+| Adapter factory | Morpho's factory that created the adapter. | [`0x5481f54CACdf0aECE9f71F2Bb2c0A8e44b2d5D81`](https://sepolia.etherscan.io/address/0x5481f54CACdf0aECE9f71F2Bb2c0A8e44b2d5D81) |
+| NEAR Intents testnet USDC | Loan token of the market and asset of the vault. | [`0x2e6AD9E6D59bB4585ea0E6762c3b637dde29DAD2`](https://sepolia.etherscan.io/address/0x2e6AD9E6D59bB4585ea0E6762c3b637dde29DAD2) |
+| NEAR Intents testnet USDT | Collateral token of the market. | [`0x650F12bA31777DE8Ded47287a8CC86bE737646fe`](https://sepolia.etherscan.io/address/0x650F12bA31777DE8Ded47287a8CC86bE737646fe) |
+
+The Morpho market id is `0x09372ca465f71709e29e23436cc548c62c97b4bd2cc639ed8f8933ac3f8bafd9` (USDC loan, USDT collateral, 86% LLTV). The oracle was deployed in [this transaction](https://sepolia.etherscan.io/tx/0x5372f075fd58defdf01bb50d5e1794de12948d65f8ff8f612b2880fdcb285e4d), the market was created in [this one](https://sepolia.etherscan.io/tx/0x26d07edcf7bc1e75da551b863685326ade958ee1c0afad4a0ba9d3867c75fe3b), and the vault in [this one](https://sepolia.etherscan.io/tx/0xbe6acace4631863b4a112b04fbe64c31de1d96ffc314f9367aefa73ade5bc95a).
+
 ## Smart contracts
 
-All three contracts are Rust Soroban contracts using `soroban-sdk` 28, in the workspace under [`contracts/`](contracts).
+The three Stellar contracts are Rust Soroban contracts using `soroban-sdk` 28, in the workspace under [`contracts/`](contracts). The Ethereum Sepolia side of Earn is in [`contracts/earn-evm`](contracts/earn-evm).
 
 ### Coffer Safe (`contracts/coffer-safe`)
 
@@ -355,6 +374,12 @@ stellar contract build
 ```
 
 Prebuilt WASM files are in `contracts/wasm/`.
+
+### Earn on Ethereum Sepolia (`contracts/earn-evm`)
+
+Earn deposits reach Sepolia through NEAR Intents (via [Tidepool](https://www.usetidepool.tech), the testnet version of NEAR Intents) and go into the **Coffer Earn USDC** vault, a Morpho VaultV2. The vault lends into a Morpho Blue market through a Morpho market adapter. The vault, market and adapter are Morpho's own audited contracts, created through Morpho's factories and given Coffer's settings.
+
+Coffer's own contract here is `FixedPriceOracle.sol`, the market's price oracle. It always returns 1:1 (`1e36`), because the USDC and USDT both have 6 decimals. `script/Deploy.s.sol` deploys the oracle and sets up the market, vault and adapter. See [`contracts/earn-evm/README.md`](contracts/earn-evm/README.md).
 
 ## Getting started locally
 
@@ -419,6 +444,7 @@ coffer/
 │   ├── coffer-safe/            # M-of-N Safe smart account (Rust)
 │   ├── coffer-swap/            # swap settler (Rust)
 │   ├── coffer-test-token/      # SEP-41 mintable test token (Rust)
+│   ├── earn-evm/               # Earn on Ethereum Sepolia: FixedPriceOracle and Morpho vault deploy (Foundry)
 │   └── wasm/                   # prebuilt contract WASM
 ├── public/
 │   ├── favicon.svg
