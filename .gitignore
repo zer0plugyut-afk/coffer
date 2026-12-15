@@ -1,0 +1,13 @@
+node_modules
+.next
+.data
+*.sqlite
+*.sqlite-*
+tsconfig.tsbuildinfo
+contracts/target
+fx.tmp.sh
+.env
+.env*
+public/vendor
+*.pem
+*.key

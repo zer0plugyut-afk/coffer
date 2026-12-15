@@ -1,0 +1,214 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+  Coffer tokens: the FHE Safe / Kite system.
+  paper #FCFCFD page · ink #000 text + primary button · cloud #F2F4F7 card · tail #FFB020 accent (the clasp)
+*/
+@theme {
+  --color-paper: #fcfcfd;
+  --color-ink: #000000;
+  --color-haze: #8c9199;
+  --color-cloud: #f2f4f7;
+  --color-line: #e6e8ec;
+  --color-sky-1: #cfe3f7;
+  --color-sky-2: #9cc4ec;
+  --color-tail: #ffb020;
+  --color-tail-ink: #8a5a00;
+  --color-surface: #ffffff;
+  --color-surface-2: #fafafa;
+  --color-well: #f5f5f7;
+  --color-well-2: #ececef;
+  --color-muted: #6b6b6b;
+  --color-on-ink: #ffffff;
+  --color-ok: #05a800;
+
+  /* Tinted status pills/badges: foreground + soft background + hairline. */
+  --color-pill-blue: #1f5a8f;
+  --color-pill-blue-bg: rgba(140, 198, 246, 0.3);
+  --color-pill-blue-line: transparent;
+  --color-pill-green: #05a800;
+  --color-pill-green-bg: rgba(5, 168, 0, 0.1);
+  --color-pill-green-line: transparent;
+  --color-pill-amber: #8a5a00;
+  --color-pill-amber-bg: rgba(232, 163, 23, 0.15);
+  --color-pill-amber-line: transparent;
+  --color-pill-red: #e11d48;
+  --color-pill-red-bg: rgba(244, 63, 94, 0.1);
+  --color-pill-red-line: transparent;
+
+  --font-sans: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, monospace;
+
+  --tracking-display: -0.05em;
+  --tracking-tight: -0.04em;
+  --tracking-snug: -0.025em;
+}
+
+.dark {
+  --color-paper: #0b0c0f;
+  --color-ink: #f3f4f6;
+  --color-surface: #15171b;
+  --color-surface-2: #1b1e23;
+  --color-well: #1d2025;
+  --color-well-2: #262a30;
+  --color-muted: #9aa0a8;
+  --color-on-ink: #0b0c0f;
+  --color-line: #262a30;
+  --color-sky-1: #1d3a57;
+  --color-tail-ink: #ffb020;
+  --color-ok: #3ddc6b;
+
+  /* Dark mode: bright tinted foreground on a dark translucent tint, with a subtle edge. */
+  --color-pill-blue: #bfdbfe;
+  --color-pill-blue-bg: rgba(59, 130, 246, 0.22);
+  --color-pill-blue-line: rgba(96, 165, 250, 0.38);
+  --color-pill-green: #6ee79a;
+  --color-pill-green-bg: rgba(61, 220, 107, 0.16);
+  --color-pill-green-line: rgba(61, 220, 107, 0.32);
+  --color-pill-amber: #ffd27a;
+  --color-pill-amber-bg: rgba(255, 176, 32, 0.18);
+  --color-pill-amber-line: rgba(255, 176, 32, 0.34);
+  --color-pill-red: #fda4af;
+  --color-pill-red-bg: rgba(244, 63, 94, 0.18);
+  --color-pill-red-line: rgba(251, 113, 133, 0.34);
+  color-scheme: dark;
+}
+
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  scroll-behavior: smooth;
+}
+body {
+  background: var(--color-paper);
+  font-family: var(--font-sans);
+  overflow-x: clip;
+}
+::selection {
+  background: var(--color-sky-1);
+}
+@layer base {
+  :focus-visible {
+    outline: 2px solid #5aa8f5;
+    outline-offset: 2px;
+  }
+  button {
+    cursor: pointer;
+  }
+}
+
+/* Frosted panel for product UI. */
+.glass {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(24px) saturate(1.2);
+  -webkit-backdrop-filter: blur(24px) saturate(1.2);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.6) inset,
+    0 0 0 1px rgba(0, 0, 0, 0.04),
+    0 30px 80px -24px rgba(20, 40, 70, 0.28);
+}
+.dark .glass {
+  background: rgba(21, 23, 27, 0.7);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset,
+    0 30px 80px -20px rgba(0, 0, 0, 0.6);
+}
+
+/* Quiet structure behind the hero: a fine dot grid that fades out, plus one cool wash. */
+.hero-grid {
+  background-image: radial-gradient(rgba(0, 0, 0, 0.13) 1px, transparent 1px);
+  background-size: 26px 26px;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 35%, #000 20%, transparent 78%);
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 35%, #000 20%, transparent 78%);
+}
+.dark .hero-grid {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+}
+.hero-wash {
+  background:
+    radial-gradient(50% 45% at 78% 30%, rgba(140, 198, 246, 0.45), transparent 70%),
+    radial-gradient(40% 40% at 12% 15%, rgba(255, 176, 32, 0.12), transparent 70%);
+}
+.dark .hero-wash {
+  background:
+    radial-gradient(50% 45% at 78% 30%, rgba(90, 168, 245, 0.16), transparent 70%),
+    radial-gradient(40% 40% at 12% 15%, rgba(255, 176, 32, 0.07), transparent 70%);
+}
+
+/* Hides amounts without layout shift. */
+.sealed {
+  filter: blur(7px);
+  user-select: none;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* App dialogs: centred, with a short rise. */
+.modal-in {
+  animation: modal-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 10px)) scale(0.985);
+  }
+}
+.overlay-in {
+  animation: fade-only 200ms ease;
+}
+@keyframes fade-only {
+  from {
+    opacity: 0;
+  }
+}
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+/* Soft sky wash behind app flows so frosted cards read as glass. */
+.sky-wash {
+  background:
+    radial-gradient(60% 50% at 20% 10%, rgba(140, 198, 246, 0.35), transparent 70%),
+    radial-gradient(50% 45% at 85% 30%, rgba(185, 222, 254, 0.45), transparent 70%),
+    var(--color-paper);
+}
+.dark .sky-wash {
+  background:
+    radial-gradient(60% 50% at 20% 10%, rgba(90, 168, 245, 0.14), transparent 70%),
+    radial-gradient(50% 45% at 85% 30%, rgba(140, 198, 246, 0.1), transparent 70%),
+    var(--color-paper);
+}
+
+@keyframes kite-pop {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
