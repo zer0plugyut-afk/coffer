@@ -22,7 +22,6 @@ Coffer runs on **Stellar Testnet only**. All tokens are test tokens with no valu
 - [Project structure](#project-structure)
 - [Docs](#docs)
 - [Tech stack](#tech-stack)
-- [License](#license)
 - [Credits](#credits)
 
 ## Overview
@@ -382,10 +381,6 @@ The in-app docs have one page per topic:
 | Storage | SQLite (`node:sqlite`) |
 | Contracts | Rust, `soroban-sdk` 28 |
 | Hosting | Railway |
-
-## License
-
-MIT, as declared in the contract crates (`contracts/coffer-safe/Cargo.toml` and `contracts/coffer-test-token/Cargo.toml`).
 
 ## Credits
 
