@@ -55,11 +55,8 @@ export function ChangePill({ change }: { change: number | null | undefined }) {
 export function PriceCell({ token, units, hidden }: { token: TokenInfo; units: bigint | null; hidden?: boolean }) {
   const p = usePrices().data?.prices[token.underlyingSymbol];
   const value = p && units !== null ? tokens(units) * p.usd : null;
-  const up = (p?.change24h ?? 0) >= 0;
   return (
-    <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-      <div className="hidden sm:block"><Sparkline data={p?.sparkline ?? []} up={up} /></div>
-      <div className="min-w-0 text-right">
+    <div className="min-w-0 text-right">
         <div className={`truncate text-[14px] tabular-nums ${hidden ? "blur-[6px] select-none" : ""}`} aria-label={hidden ? "Hidden value" : undefined}>
           {value !== null ? fmtUsd(value) : units === null ? <span className="text-muted">—</span> : fmtUsd(null)}
         </div>
@@ -67,9 +64,14 @@ export function PriceCell({ token, units, hidden }: { token: TokenInfo; units: b
           <span className="truncate">{p ? fmtUsd(p.usd) : "—"}</span>
           <ChangePill change={p?.change24h} />
         </div>
-      </div>
     </div>
   );
+}
+
+/** 7-day sparkline for one token, shown in its own fixed column of the Assets rows. */
+export function PriceChart({ token }: { token: TokenInfo }) {
+  const p = usePrices().data?.prices[token.underlyingSymbol];
+  return <Sparkline data={p?.sparkline ?? []} up={(p?.change24h ?? 0) >= 0} />;
 }
 
 type Totals = { usd: number; prev: number | null };

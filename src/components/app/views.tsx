@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { AUDITOR_ID, CONTRACTS, DEFAULT_TOKENS, OPERATOR, fmtAmount, isG, short, tokenByContract } from "@/lib/config";
+import { AUDITOR_ID, CONTRACTS, DEFAULT_TOKENS, OPERATOR, fmtAmount, isG, short, tokenByContract, type TokenInfo } from "@/lib/config";
 import { friendlyError, type Phase, type PrivateAccount, type PrivateView } from "@/lib/client/engine";
 import { burnerSecret } from "@/lib/client/signers";
 import {
@@ -20,7 +20,7 @@ import { TokenLogo, tokenName } from "./token-ui";
 import { AuditorConsole, ShareProofModal } from "./proofs";
 import { SharePaymentProofs, ShareViewingAccess } from "./auditor-share";
 import { CosignerManager, InviteLinkCard, ProposalList, Signers, UnlockSafe } from "./safe-ui";
-import { AssetMenu, PortfolioCard, PriceCell } from "./portfolio";
+import { AssetMenu, PortfolioCard, PriceCell, PriceChart } from "./portfolio";
 import { mergeAmounts, type MergeEvent } from "@/lib/client/merge-amounts";
 import type { Workspace } from "./shell";
 import { SwapView } from "./swap";
@@ -392,6 +392,18 @@ function Home({ ws, subject }: { ws: Workspace; subject: string }) {
                   {a.label}
                 </button>
               ))}
+              {isWallet && (
+                <>
+                  <Link href={`${ws.base}/swap`} className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-well px-4 text-[14px] tracking-[-0.01em] transition-colors hover:bg-ink hover:text-on-ink">
+                    <Icon name="swap" size={16} />
+                    Swap
+                  </Link>
+                  <Link href={`${ws.base}/earn`} className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-well px-4 text-[14px] tracking-[-0.01em] transition-colors hover:bg-ink hover:text-on-ink">
+                    <Icon name="earn" size={16} />
+                    Earn
+                  </Link>
+                </>
+              )}
             </div>
           )}
           {!isWallet && !safe.isOwner && (
@@ -481,20 +493,36 @@ function AssetTable({ ws, subject }: { ws: Workspace; subject: string }) {
   const priv = usePrivate(ws);
   const views = priv.views;
   const tx = useNewTx();
-  // Mobile: two tidy lines per row (token + price on top, balance + actions below). sm+: one slim line.
-  const Row = ({ sym, name, price, children }: { sym: string; name: string; price?: ReactNode; children: ReactNode }) => (
-    <div className="grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-t border-ink/[0.06] px-4 py-3 first:border-t-0 sm:flex sm:flex-nowrap sm:gap-x-6 sm:px-5">
-      <div className="flex min-w-0 items-center gap-3 sm:min-w-[140px] sm:flex-1">
+  // Fixed column grid shared by every row: token | chart | USD value | Spendable | Pending | menu.
+  // Mobile: chart hidden; token + value on top, balances + menu below.
+  const Row = ({ sym, name, token, units, hidden, spendable, pending, spendLabel = "Spendable", menu }: { sym: string; name: string; token?: TokenInfo; units?: bigint | null; hidden?: boolean; spendable: ReactNode; pending?: ReactNode; spendLabel?: string; menu?: ReactNode }) => (
+    <div className="grid min-h-16 grid-cols-[minmax(0,1fr)_auto_32px] items-center gap-x-3 gap-y-2 border-t border-ink/[0.06] px-4 py-3 first:border-t-0 sm:grid-cols-[minmax(0,1.3fr)_64px_minmax(0,128px)_minmax(0,150px)_minmax(0,120px)_32px] sm:gap-x-4 sm:px-5 lg:gap-x-6">
+      <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-3">
         <TokenLogo symbol={sym} size={36} />
         <div className="min-w-0">
-          <div className="text-[15px]">{sym}</div>
+          <div className="truncate text-[15px]">{sym}</div>
           <div className="truncate text-[12px] text-muted">{name}</div>
         </div>
       </div>
-      {price && <div className="justify-self-end sm:order-2">{price}</div>}
-      <div className={`col-span-2 flex min-w-0 flex-wrap items-center justify-end gap-x-4 gap-y-1 sm:order-3 sm:col-span-1 sm:flex-nowrap ${price ? "" : "col-start-2 row-start-1"}`}>{children}</div>
+      <div className="hidden sm:col-start-2 sm:row-start-1 sm:flex sm:items-center sm:justify-center">{token && <PriceChart token={token} />}</div>
+      <div className="col-start-2 row-start-1 min-w-0 justify-self-end text-right sm:col-start-3 sm:w-full">{token && <PriceCell token={token} units={units ?? null} hidden={hidden} />}</div>
+      <div className="col-span-2 col-start-1 row-start-2 flex min-w-0 flex-wrap items-start gap-x-6 gap-y-1 sm:contents">
+        <div className="min-w-0 sm:col-start-4 sm:row-start-1">
+          <div className="text-[12px] text-muted">{spendLabel}</div>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">{spendable}</div>
+        </div>
+        {pending !== undefined && (
+          <div className="min-w-0 sm:col-start-5 sm:row-start-1">
+            <div className="text-[12px] text-muted">Pending</div>
+            <div className="flex min-w-0 flex-wrap items-center gap-2">{pending}</div>
+          </div>
+        )}
+      </div>
+      <div className="col-start-3 row-start-2 flex justify-end sm:col-start-6 sm:row-start-1">{menu}</div>
     </div>
   );
+  const dash = <span className="text-[15px] text-muted">—</span>;
+  const muted = (text: string) => <span className="truncate text-[14px] text-muted">{text}</span>;
   if (view === "Public") {
     const bals = acct.data?.balances ?? [];
     // Hide the raw classic USDC / USDT trustlines that back cUSDC / cUSDT; those balances already show on the token rows.
@@ -508,16 +536,13 @@ function AssetTable({ ws, subject }: { ws: Workspace; subject: string }) {
             const b = bals.find((x) => x.code === u && !x.issuer);
             const id = u === "XLM" ? "a:xlm" : `a:${u}`;
             return (
-              <Row key={u} sym={u} name={`${tokenName(t)} · public`} price={<PriceCell token={t} units={acct.data ? BigInt(b?.amount ?? "0") : null} />}>
-                <Sealed id={id} value={acct.data ? fmtAmount(b?.amount ?? "0") : null} unit={u} />
-                <AssetActions ws={ws} token={t.contract} start={tx.start} />
-              </Row>
+              <Row key={u} sym={u} name={`${tokenName(t)} · public`} token={t} units={acct.data ? BigInt(b?.amount ?? "0") : null} spendLabel="Balance"
+                spendable={<Sealed id={id} value={acct.data ? fmtAmount(b?.amount ?? "0") : null} unit={u} />} menu={<AssetActions ws={ws} token={t.contract} start={tx.start} />} />
             );
           })}
           {others.map((b) => (
-            <Row key={b.code + (b.issuer ?? "")} sym={b.code} name={`Issued by ${short(b.issuer ?? "")}`}>
-              <Sealed id={`a:${b.code}`} value={fmtAmount(b.amount)} unit={b.code} />
-            </Row>
+            <Row key={b.code + (b.issuer ?? "")} sym={b.code} name={`Issued by ${short(b.issuer ?? "")}`} spendLabel="Balance"
+              spendable={<Sealed id={`a:${b.code}`} value={fmtAmount(b.amount)} unit={b.code} />} />
           ))}
         </Card>
       </>
@@ -535,29 +560,20 @@ function AssetTable({ ws, subject }: { ws: Workspace; subject: string }) {
           const pendId = t.symbol === "cXLM" ? "a:pend" : `a:pend:${t.symbol}`;
           const hidden = units !== null && !revealed.has(spendId) && !revealed.has(pendId);
           return (
-            <Row key={t.contract} sym={t.symbol} name={`${t.name} · private`} price={<PriceCell token={t} units={units} hidden={hidden} />}>
-              {!priv.unlocked ? (
-                priv.mine || ws.kind !== "wallet" ? <UnlockCta ws={ws} compact /> : <span className="text-[14px] text-muted">{registered ? "Encrypted" : "Not set up"}</span>
-              ) : !views ? (
-                <span className="text-[14px] text-muted">Reading…</span>
-              ) : !pv?.registered && (pv || acct.data?.confidential.find((c) => c.token === t.contract)?.registered === false) ? (
-                <SetupButton ws={ws} token={t.contract} />
-              ) : !pv ? (
-                <span className="text-[14px] text-muted">Reading…</span>
-              ) : (
-                <div className="flex flex-wrap gap-x-8 gap-y-1">
-                  <div className="min-w-0">
-                    <div className="text-[12px] text-muted">Spendable</div>
-                    <Sealed id={spendId} value={fmtAmount(pv.spendable)} unit={t.symbol} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-[12px] text-muted">Pending</div>
-                    <Sealed id={pendId} value={fmtAmount(pv.pending)} unit={t.symbol} />
-                  </div>
-                </div>
-              )}
-              <AssetActions ws={ws} token={t.contract} start={tx.start} />
-            </Row>
+            <Row key={t.contract} sym={t.symbol} name={`${t.name} · private`} token={t} units={units} hidden={hidden}
+              {...(!priv.unlocked
+                ? priv.mine || ws.kind !== "wallet"
+                  ? { spendable: <UnlockCta ws={ws} compact />, pending: dash }
+                  : { spendable: muted(registered ? "Encrypted" : "Not set up"), pending: dash }
+                : !views || (!pv && registered !== false)
+                  ? { spendable: muted("Reading…"), pending: muted("Reading…") }
+                  : !pv?.registered
+                    ? { spendable: <SetupButton ws={ws} token={t.contract} />, pending: dash }
+                    : {
+                        spendable: <Sealed id={spendId} value={fmtAmount(pv.spendable)} unit={t.symbol} />,
+                        pending: <Sealed id={pendId} value={fmtAmount(pv.pending)} unit={t.symbol} />,
+                      })}
+              menu={<AssetActions ws={ws} token={t.contract} start={tx.start} />} />
           );
         })}
         {ws.kind === "wallet" && signer && (
