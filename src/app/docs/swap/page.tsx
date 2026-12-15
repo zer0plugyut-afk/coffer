@@ -1,11 +1,13 @@
 import { A, B, Callout, Code, DocPage, H2, H3, Table, UL } from "@/components/docs/doc-page";
 
-export const metadata = { title: "Confidential Swap · Coffer Docs", description: "Swap one private token for another with a market maker. Amounts stay private and both sides settle in one transaction." };
+export const metadata = { title: "Confidential Swap · Coffer (Wallet) Docs", description: "Swap one private token for another with a market maker. Amounts stay private and both sides settle in one transaction." };
 
 export default function Page() {
   return (
     <DocPage slug="swap">
       <p><B>Swap</B> lets you trade one private token for another, for example cUSDC for cXLM, with a market maker. You post a request, the market maker sends a quote, and once you accept, both payments land together in one Stellar transaction. The amounts stay private the whole way. Swap is in the sidebar of your personal wallet.</p>
+
+      <Callout tone="info">Coffer runs its own market maker bot. It reads every request, quotes it at the live market price in a few seconds, and settles as soon as you accept. Nobody reviews requests by hand.</Callout>
 
       <H2>The steps</H2>
       <Table
