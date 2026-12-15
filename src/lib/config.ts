@@ -16,6 +16,8 @@ export const CONTRACTS = {
   auditor: deployment.auditor,
   factory: deployment.factory,
   xlmSac: deployment.xlmSac,
+  /** Coffer's RFQ settler (contracts/coffer-swap): both confidential legs of a swap settle in one call. */
+  swap: deployment.swap.contract,
 } as const;
 
 /** Uploaded wasm every Coffer Safe is deployed from (contracts/coffer-safe). */

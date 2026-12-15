@@ -37,5 +37,10 @@
   "txs": {
     "testTokenWasmUpload": "3cc778b389e27fd6d52f29044fed630ad5d569d1a799072c312357c5777b660c"
   },
-  "testTokenWasmHash": "27822a6672f802012abe757bace2f33b619df1c8531994abeebfdbaf8ea59444"
+  "testTokenWasmHash": "27822a6672f802012abe757bace2f33b619df1c8531994abeebfdbaf8ea59444",
+  "swap": {
+    "contract": "CCZJOPQTMEOTCJVK5CJOOFZ5TNIPRY6ABMSOX6ALM37MRSVTUGDC6E3P",
+    "deployTx": "537c78335b1a2be9b23f78ce88b9d99824084fedf3a80a2d5f6c3c860c19d918",
+    "wasmHash": "b5285b37dd7372813c90ce1df44f4888d13b8512cc20b6845c32a510c0ef201a"
+  }
 }
