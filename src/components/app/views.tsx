@@ -497,7 +497,8 @@ function AssetTable({ ws, subject }: { ws: Workspace; subject: string }) {
   );
   if (view === "Public") {
     const bals = acct.data?.balances ?? [];
-    const others = bals.filter((b) => b.issuer);
+    // Hide the raw classic USDC / USDT trustlines that back cUSDC / cUSDT; those balances already show on the token rows.
+    const others = bals.filter((b) => b.issuer && !DEFAULT_TOKENS.some((t) => t.issuer === b.issuer && t.underlyingSymbol === b.code));
     return (
       <>
         {tx.modal}
