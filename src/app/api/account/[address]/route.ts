@@ -21,7 +21,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ address: strin
     isC(address) ? sacBalance(tokens.find((t) => t.symbol === "cXLM")!.underlying, address).catch(() => null) : Promise.resolve(null),
   ]);
   const balances: { code: string; issuer: string | null; amount: string }[] = acct ? acct.balances : xlm !== null ? [{ code: "XLM", issuer: null, amount: xlm.toString() }] : [];
-  // Public test tokens (USDC, EURC, WBTC, USDT) live in Coffer's SEP-41 test token contracts.
+  // Public token balances read through each token's contract (Tidepool USDC / USDT via their Stellar Asset Contracts,
+  // EURC / WBTC from Coffer's SEP-41 test tokens), so G and C accounts read the same way.
   const extra = await Promise.all(
     tokens.filter((t) => t.symbol !== "cXLM").map(async (t) => ({ code: t.symbol.replace(/^c/, ""), issuer: null, amount: ((await sacBalance(t.underlying, address).catch(() => null)) ?? 0n).toString() })),
   );

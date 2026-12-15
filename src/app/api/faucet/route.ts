@@ -1,14 +1,17 @@
-import { Address, BASE_FEE, Contract, Keypair, TransactionBuilder, nativeToScVal } from "@stellar/stellar-sdk";
+import { Address, Asset, BASE_FEE, Contract, Keypair, Operation, TransactionBuilder, nativeToScVal } from "@stellar/stellar-sdk";
 import { DEFAULT_TOKENS, NETWORK, isG } from "@/lib/config";
 import { FRIENDBOT_URL } from "@/lib/server/env";
-import { server } from "@/lib/server/chain";
+import { horizonAccount, server } from "@/lib/server/chain";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MINT: Record<string, bigint> = { USDC: 10_000n, EURC: 10_000n, WBTC: 1n, USDT: 10_000n };
 
-/** Test tokens: Friendbot XLM (default), or public test USDC, EURC, WBTC, USDT minted by Coffer's operator. */
+/**
+ * Test tokens: Friendbot XLM (default); Tidepool's Testnet USDC / USDT paid from Coffer's operator float (the account needs a
+ * trustline first); or Coffer's test EURC / WBTC minted by the operator.
+ */
 export async function POST(req: Request) {
   const { address, token } = (await req.json().catch(() => ({}))) as { address?: string; token?: string };
   if (!address || !isG(address)) return Response.json({ error: "Enter a Stellar account that starts with G" }, { status: 400 });
@@ -37,13 +40,23 @@ async function mint(address: string, code: string) {
   }
   const op = Keypair.fromSecret(secret);
   const amount = MINT[code]! * 10_000_000n;
+  if (t.issuer) {
+    const a = await horizonAccount(address).catch(() => null);
+    if (!a?.balances.some((b) => b.code === code && b.issuer === t.issuer)) {
+      return Response.json({ error: `Add ${code} to your account first (a Stellar trustline), then try again.`, needsTrustline: true }, { status: 409 });
+    }
+  }
   try {
     const acct = await server.getAccount(op.publicKey());
     const tx = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: NETWORK.passphrase })
-      .addOperation(new Contract(t.underlying).call("mint", new Address(address).toScVal(), nativeToScVal(amount, { type: "i128" })))
+      .addOperation(
+        t.issuer
+          ? Operation.payment({ destination: address, asset: new Asset(code, t.issuer), amount: MINT[code]!.toString() })
+          : new Contract(t.underlying).call("mint", new Address(address).toScVal(), nativeToScVal(amount, { type: "i128" })),
+      )
       .setTimeout(120)
       .build();
-    const prepared = await server.prepareTransaction(tx);
+    const prepared = t.issuer ? tx : await server.prepareTransaction(tx);
     prepared.sign(op);
     const s = await server.sendTransaction(prepared);
     if (s.status === "ERROR") throw new Error("rejected");

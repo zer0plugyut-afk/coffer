@@ -6,7 +6,7 @@
  * settle; post -> decline; post -> quote -> cancel; post -> quote -> expire.
  */
 import fs from "node:fs";
-import { Address, BASE_FEE, Contract, Keypair, Networks, Operation, TransactionBuilder, nativeToScVal, rpc, xdr } from "@stellar/stellar-sdk";
+import { Address, Asset, BASE_FEE, Contract, Keypair, Networks, Operation, TransactionBuilder, nativeToScVal, rpc, xdr } from "@stellar/stellar-sdk";
 import {
   ChainClient, CircuitProver, MemoryStore, StateEngine, addressToField, buildRegisterWitness, buildTransferWitness, deriveKeys, deriveSk, encodeTransferData,
   keypairSigner, sep53Payload, skSigningMessage, submitDeposit, submitMerge, submitRegister,
@@ -21,7 +21,7 @@ const SECRETS = process.env.COFFER_SECRETS_DIR || new URL("../../coffer-secrets/
 const opSecret = JSON.parse(fs.readFileSync(SECRETS + "testnet.json", "utf8")).operatorSecret;
 const TOKENS = [
   { sym: "cXLM", c: dep.token, u: dep.xlmSac, xlm: true },
-  ...Object.entries(dep.testTokens).map(([k, v]) => ({ sym: "c" + k, c: v.confidential, u: v.underlying })),
+  ...Object.entries(dep.testTokens).map(([k, v]) => ({ sym: "c" + k, c: v.confidential, u: v.underlying, code: k, issuer: v.issuer })),
 ];
 const T = Object.fromEntries(TOKENS.map((t) => [t.sym, t]));
 const SWAP = dep.swap.contract;
@@ -56,6 +56,15 @@ function wallet(secret, fromLedger) {
   return { kp, addr, signer: keypairSigner(secret, PASS), per };
 }
 
+async function classicTx(kp, operation) {
+  const a = await server.getAccount(kp.publicKey());
+  const tx = new TransactionBuilder(a, { fee: BASE_FEE, networkPassphrase: PASS }).addOperation(operation).setTimeout(120).build();
+  tx.sign(kp);
+  const s = await server.sendTransaction(tx);
+  if (s.status === "ERROR") throw new Error("classic tx rejected");
+  return waitTx(s.hash);
+}
+
 async function ensureReady(w, label, fund) {
   for (const t of TOKENS) {
     const c = clients[t.c];
@@ -73,9 +82,17 @@ async function ensureReady(w, label, fund) {
     if (!t.xlm) {
       const op = Keypair.fromSecret(opSecret);
       const s = await server.getAccount(op.publicKey());
-      let tx = new TransactionBuilder(s, { fee: BASE_FEE, networkPassphrase: PASS }).addOperation(new Contract(t.u).call("mint", new Address(w.addr).toScVal(), nativeToScVal(U(amt), { type: "i128" }))).setTimeout(120).build();
-      tx = await server.prepareTransaction(tx); tx.sign(op);
-      await waitTx((await server.sendTransaction(tx)).hash);
+      if (t.issuer) {
+        // Tidepool USDC / USDT (classic assets): trustline, then a payment from the operator's float.
+        const asset = new Asset(t.code, t.issuer);
+        const h = await (await fetch("https://horizon-testnet.stellar.org/accounts/" + w.addr)).json();
+        if (!h.balances?.some((b) => b.asset_code === t.code && b.asset_issuer === t.issuer)) await classicTx(w.kp, Operation.changeTrust({ asset }));
+        await classicTx(op, Operation.payment({ destination: w.addr, asset, amount: String(amt) }));
+      } else {
+        let tx = new TransactionBuilder(s, { fee: BASE_FEE, networkPassphrase: PASS }).addOperation(new Contract(t.u).call("mint", new Address(w.addr).toScVal(), nativeToScVal(U(amt), { type: "i128" }))).setTimeout(120).build();
+        tx = await server.prepareTransaction(tx); tx.sign(op);
+        await waitTx((await server.sendTransaction(tx)).hash);
+      }
     }
     await submitDeposit(clients[t.c], w.signer, w.addr, w.addr, U(amt));
     await submitMerge(clients[t.c], w.signer, w.addr);
@@ -178,7 +195,7 @@ try {
   const maker = wallet(sec.maker, sec.fromLedger), taker = wallet(sec.taker, sec.fromLedger);
   out.maker = maker.addr; out.taker = taker.addr;
   log("maker", maker.addr, "taker", taker.addr);
-  await ensureReady(maker, "maker", { cXLM: 500, cUSDC: 500, cEURC: 500, cWBTC: 1, cUSDT: 500 });
+  await ensureReady(maker, "maker", { cXLM: 500, cUSDC: 50000, cEURC: 500, cWBTC: 1, cUSDT: 50000 });
   await ensureReady(taker, "taker", { cUSDC: 100, cXLM: 100 });
   const cfg = await api("/api/swaps?address=" + maker.addr);
   if (!cfg.isMaker) throw new Error("set COFFER_MAKER_ADDRESSES=" + maker.addr + " on the server first");

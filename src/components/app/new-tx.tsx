@@ -1,4 +1,5 @@
 "use client";
+import { addTrustline } from "@/lib/client/earn";
 
 import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useState } from "react";
@@ -492,6 +493,17 @@ export function FaucetList({ compact }: { compact?: boolean }) {
     if (!signer) return;
     setBusy(code);
     setNote(null);
+    const t = DEFAULT_TOKENS.find((x) => x.underlyingSymbol === code);
+    if (t?.issuer && !acct.data?.balances.some((b) => b.code === code && b.issuer === t.issuer)) {
+      // Tidepool USDC / USDT are classic Stellar assets: the account adds a trustline (one signature) before the faucet pays it.
+      try {
+        await addTrustline(signer, code, t.issuer);
+      } catch (e) {
+        setNote({ tone: "err", text: e instanceof Error ? e.message : `Adding ${code} didn't go through` });
+        setBusy(null);
+        return;
+      }
+    }
     const r = await fetch("/api/faucet", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address: signer.publicKey, token: code }) });
     const j = (await r.json()) as { error?: string };
     const got = code === "XLM" ? "Added 10,000 test XLM." : `Added ${FAUCET_AMOUNTS[code]} test ${code}.`;
