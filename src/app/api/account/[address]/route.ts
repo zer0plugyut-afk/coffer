@@ -1,6 +1,7 @@
 import { isC, isG } from "@/lib/config";
 import { confidentialAccount, horizonAccount, sacBalance } from "@/lib/server/chain";
 import { db } from "@/lib/server/db";
+import { tagEvents } from "@/lib/server/activity-tags";
 import { ensureIndexed, eventsFor } from "@/lib/server/indexer";
 
 export const runtime = "nodejs";
@@ -32,6 +33,6 @@ export async function GET(_req: Request, ctx: { params: Promise<{ address: strin
     funded: isG(address) ? acct !== null : true,
     balances,
     confidential: conf.map((c) => ({ token: c.token, symbol: c.symbol, registered: c.account !== null, auditorId: c.account?.auditorId ?? null })),
-    events: eventsFor(address),
+    events: tagEvents(address, eventsFor(address)),
   });
 }

@@ -259,7 +259,10 @@ function EventRow({ e, me, account, amounts, accountsFor, merges }: { e: Indexed
   const isTransfer = e.type === "transfer" || e.type === "spender_transfer";
   const outgoing = isTransfer && e.from === me;
   const other = isTransfer ? (outgoing ? e.to : e.from) : e.type === "deposit" && e.from !== me ? e.from : null;
-  const label = isTransfer ? (outgoing ? "Sent privately" : "Received privately") : e.type === "deposit" && e.from !== me ? "Shielded in" : meta.label;
+  const tag = e.tag;
+  const label = tag
+    ? tag.kind === "swap" ? (tag.pair ? "Swap " + tag.pair[0] + " → " + tag.pair[1] : "Swap") : tag.kind === "earn_deposit" ? "Earn deposit" : "Earn withdrawal"
+    : isTransfer ? (outgoing ? "Sent privately" : "Received privately") : e.type === "deposit" && e.from !== me ? "Shielded in" : meta.label;
   const decrypted = amounts?.[e.txHash];
   const tk = tokenByContract(e.contract);
   const merged = e.type === "merge" ? merges?.[e.id] ?? null : null;
@@ -270,13 +273,15 @@ function EventRow({ e, me, account, amounts, accountsFor, merges }: { e: Indexed
       <span className="relative grid h-9 w-9 shrink-0 place-items-center">
         <TokenLogo symbol={isTransfer || e.type === "register" || e.type === "merge" ? tk.symbol : tk.underlyingSymbol} size={36} />
         <span className="absolute -right-1 -bottom-1 grid h-[18px] w-[18px] place-items-center rounded-full bg-surface text-ink/70 ring-1 ring-ink/[0.08]">
-          <Icon name={isTransfer ? (outgoing ? "up" : "down") : meta.icon} size={11} />
+          <Icon name={tag ? (tag.kind === "swap" ? "swap" : tag.kind === "earn_deposit" ? "earn" : "export") : isTransfer ? (outgoing ? "up" : "down") : meta.icon} size={11} />
         </span>
       </span>
       <div className="min-w-0 flex-1">
         <div className="truncate text-[14px] tracking-[-0.01em]">{label}</div>
         <div className="truncate text-[12px] text-muted">
-          {other ? (
+          {tag ? (
+            <>{tag.kind === "swap" ? (outgoing ? "You sold" : "You received") : tag.kind === "earn_deposit" ? (outgoing ? "Sent to Earn" : "Shares received") : outgoing ? "Shares sent to Earn" : "USDC back from Earn"} · </>
+          ) : other ? (
             <>
               {outgoing ? "to " : "from "}
               <span className="font-mono">{nameOf(other) ?? short(other, 5)}</span> ·{" "}

@@ -291,6 +291,8 @@ export function useSession(): Session {
 export type IndexedEvent = {
   id: string; contract: string; ledger: number; closedAt: string | null; txHash: string; type: string;
   from: string | null; to: string | null; account: string | null; amount: string | null; auditorId: number | null;
+  /** Set for Earn and Swap activity: what kind of action it was, and for swaps the token pair (sold → bought). */
+  tag?: { kind: "earn_deposit" | "earn_withdraw" | "swap"; pair?: [string, string] };
 };
 export type AccountInfo = {
   address: string;
