@@ -14,7 +14,7 @@ import { Icon } from "../kite/icons";
 import { KiteSelect } from "../kite/select";
 import { Badge, Button, Card, Empty, PageTitle, Pager, Segmented, StatusNote, usePaged } from "../kite/ui";
 import { Addr, TxLink } from "./bits";
-import { usePrices } from "./portfolio";
+import { fmtUsd, usePrices } from "./portfolio";
 import { TokenLogo, TokenPicker } from "./token-ui";
 
 const STATUS: Record<Swap["status"], { label: string; tone: "neutral" | "green" | "amber" | "red" | "blue" }> = {
@@ -93,9 +93,9 @@ export function SwapView({ subject }: { subject: string }) {
         <LiveSteps
           steps={[
             { label: "You post a request", state: "done", detail: "Pick what you sell, what you want and your minimum. The amounts are locked so only you and the market maker can read them." },
-            { label: "A market maker quotes", state: "done", detail: "The maker reads your request and offers an amount, or declines." },
+            { label: "The market maker quotes", state: "done", detail: "Coffer's market maker bot reads your request and quotes it at the live price. Quotes arrive in seconds." },
             { label: "You accept or cancel", state: "done", detail: "Coffer checks the maker's payment on your device. If it covers your minimum, you sign your side." },
-            { label: "Both sides settle together", state: "done", detail: "The maker settles. Both payments land in one Stellar transaction, or neither does." },
+            { label: "Both sides settle together", state: "done", detail: "The bot settles as soon as you accept. Both payments land in one Stellar transaction, or neither does." },
           ]}
         />
         <p className="mt-4 text-[13px] leading-5 text-muted">Requests and quotes run out of time on their own. Don&apos;t move the token you&apos;re selling while a swap is waiting to settle.</p>
@@ -105,38 +105,53 @@ export function SwapView({ subject }: { subject: string }) {
   );
 }
 
-/* ───────────── New request (guided) ───────────── */
+/* ───────────── New request (swap card, styled after Tidepool's swap) ───────────── */
+
+const SLIPPAGE = ["0.5", "1", "2", "5"] as const;
+type Slip = (typeof SLIPPAGE)[number];
+const plain = (v: bigint) => (Number(v) / 1e7).toLocaleString("en-US", { maximumFractionDigits: 7, useGrouping: false });
 
 function NewRequest({ subject, makers, isMaker }: { subject: string; makers: string[]; isMaker: boolean }) {
   const { signer, wallets, unlockToken } = useSession();
   const qc = useQueryClient();
   const acct = useAccountInfo(subject);
   const views = usePrivateViews().data ?? {};
-  const [step, setStep] = useState(0);
+  const prices = usePrices().data?.prices;
+  const [view, setView] = useState<"main" | "sell" | "get" | "settings">("main");
   const [a, setA] = useState(DEFAULT_TOKENS[1]?.contract ?? DEFAULT_TOKENS[0]!.contract);
   const [b, setB] = useState(DEFAULT_TOKENS[0]!.contract);
   const [amt, setAmt] = useState("");
-  const [min, setMin] = useState("");
+  const [slip, setSlip] = useState<Slip>("1");
   const [exp, setExp] = useState("60");
+  const [spin, setSpin] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const ta = tokenByContract(a), tb = tokenByContract(b);
   const rate = useRate(ta, tb);
-  const amount = parseAmount(amt), minimum = parseAmount(min);
+  const amount = parseAmount(amt);
+  const fair = rate && amount ? toUnits((Number(amount) / 1e7) * rate) : null;
+  const minimum = fair ? (fair * BigInt(Math.round((100 - Number(slip)) * 100))) / 10_000n : null;
   const reg = (c: string) => acct.data?.confidential.find((x) => x.token === c)?.registered;
   const spendable = views[a]?.spendable;
-  const fair = rate && amount ? toUnits((Number(amount) / 1e7) * rate) : null;
+  const insufficient = spendable !== undefined && !!amount && amount > spendable;
+  const usd = (t: TokenInfo, v: bigint | null) => {
+    const p = prices?.[t.underlyingSymbol]?.usd;
+    return p && v ? fmtUsd((Number(v) / 1e7) * p) : "$0.00";
+  };
 
   if (isMaker) return <Card className="p-6"><p className="text-[14px] leading-6 text-muted">This account is a market maker. Use the Maker desk to quote requests. Post your own requests from another account.</p></Card>;
 
-  const pick = (side: "a" | "b", v: string) => {
-    if (side === "a") { if (v === b) setB(a); setA(v); } else { if (v === a) setA(b); setB(v); }
+  const choose = (side: "sell" | "get", v: string) => {
+    if (side === "sell") { if (v === b) setB(a); setA(v); } else { if (v === a) setA(b); setB(v); }
+    setView("main");
   };
+  const flip = () => { setA(b); setB(a); setSpin((s) => !s); };
 
   async function post() {
     if (!signer || !amount || !minimum) return;
     setErr(null);
+    setDone(false);
     try {
       setBusy("Opening your wallet…");
       const sell = wallets[a] ?? (await unlockToken(a));
@@ -148,7 +163,7 @@ function NewRequest({ subject, makers, isMaker }: { subject: string; makers: str
       await postIntent(signer, sell, b, amount, minimum, Date.now() + Number(exp) * 60_000, ready);
       await qc.invalidateQueries({ queryKey: ["swaps"] });
       setDone(true);
-      setStep(0); setAmt(""); setMin("");
+      setAmt("");
     } catch (e) {
       setErr(friendlyError(e));
     } finally {
@@ -160,61 +175,169 @@ function NewRequest({ subject, makers, isMaker }: { subject: string; makers: str
   if (reg(a) === false) blockers.push(`Set up your private ${ta.symbol} balance first (Assets page).`);
   if (reg(b) === false) blockers.push(`Set up your private ${tb.symbol} balance so you can receive it (Assets page).`);
   if (!makers.length) blockers.push("No market maker is online for Coffer yet.");
+  const cta = !amount ? "Enter an amount" : insufficient ? `Not enough ${ta.symbol}` : !fair ? "Waiting for prices…" : "Post swap request";
 
   return (
-    <Card className="p-6">
-      <div className="mb-1 text-[18px] tracking-[-0.03em]">New swap request</div>
-      <p className="mb-5 text-[13px] leading-5 text-muted">Ask a market maker for a price. Your amounts stay private.</p>
-      <Stepper steps={["Tokens", "Amounts", "Review"]} at={step} onPick={setStep} />
-      <div className="mt-5 space-y-4">
-        {step === 0 && (
+    <div className="relative overflow-hidden rounded-[28px] bg-well p-3.5 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.35)] ring-1 ring-inset ring-ink/[0.06] sm:p-[18px]">
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[120px] bg-gradient-to-b from-tail/[0.14] to-transparent" />
+      <div className="relative">
+        {view === "sell" || view === "get" ? (
+          <SwapTokenList side={view} selected={view === "sell" ? a : b} views={views} onBack={() => setView("main")} onPick={(v) => choose(view, v)} />
+        ) : view === "settings" ? (
           <>
-            <Field label="You sell"><TokenPicker value={a} onChange={(v) => pick("a", v)} label="Token to sell" /></Field>
-            <div className="flex justify-center">
-              <button type="button" aria-label="Swap direction" onClick={() => { setA(b); setB(a); }} className="grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-well text-ink/60 hover:text-ink">
-                <Icon name="flip" size={16} />
+            <CardHead title="Settings" sub="For this swap request" onBack={() => setView("main")} />
+            <div className="grid gap-4 rounded-[20px] bg-surface p-4 ring-1 ring-inset ring-ink/[0.07]">
+              <div>
+                <div className="mb-2 text-[12px] font-semibold uppercase tracking-[0.05em] text-muted">Price protection</div>
+                <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Price protection">
+                  {SLIPPAGE.map((s) => (
+                    <button key={s} type="button" onClick={() => setSlip(s)} aria-pressed={slip === s}
+                      className={`h-10 cursor-pointer rounded-full text-[14px] tabular-nums transition-colors ${slip === s ? "bg-ink text-on-ink" : "bg-well text-ink/75 hover:bg-well-2"}`}>{s}%</button>
+                  ))}
+                </div>
+                <p className="mt-2 text-[12px] leading-5 text-muted">Your minimum is the market amount minus this much. Quotes below it can&apos;t be accepted.</p>
+              </div>
+              <div>
+                <div className="mb-2 text-[12px] font-semibold uppercase tracking-[0.05em] text-muted">Request stays open for</div>
+                <KiteSelect value={exp} onChange={setExp} options={EXPIRY} label="Request expiry" className="w-full" />
+              </div>
+            </div>
+            <Button variant="dark" className="mt-3 w-full" onClick={() => setView("main")}>Done</Button>
+          </>
+        ) : (
+          <>
+            <div className="mb-3.5 flex min-h-10 items-center justify-between gap-2.5">
+              <div className="grid min-w-0 flex-1 leading-[1.15]">
+                <span className="text-[19px] tracking-[-0.03em]">Swap</span>
+                <span className="truncate text-[12px] text-muted">Private RFQ · quotes arrive in seconds</span>
+              </div>
+              <button type="button" aria-label="Swap settings" onClick={() => setView("settings")} className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full text-ink/70 transition-colors hover:bg-surface hover:text-ink">
+                <Icon name="settings" size={21} />
               </button>
             </div>
-            <Field label="You get"><TokenPicker value={b} onChange={(v) => pick("b", v)} label="Token to get" /></Field>
-            {rate && <p className="text-[13px] text-muted">Market price: 1 {ta.symbol} ≈ {fmtRate(rate)} {tb.symbol}</p>}
-            <Button variant="dark" className="w-full" iconRight="arrow-right" onClick={() => setStep(1)}>Next</Button>
-          </>
-        )}
-        {step === 1 && (
-          <>
-            <AmountWell label={`Amount of ${ta.symbol} to sell`} value={amt} onChange={setAmt} suffix={<TokenLogo symbol={ta.symbol} size={26} />}
-              hint={spendable !== undefined ? `Spendable: ${fmtAmount(spendable)} ${ta.symbol}` : "Unlock your wallet on the Assets page to see your balance."}
-              max={spendable ? () => setAmt((Number(spendable) / 1e7).toString()) : undefined} />
-            <AmountWell label={`Least ${tb.symbol} you'll accept`} value={min} onChange={setMin} suffix={<TokenLogo symbol={tb.symbol} size={26} />}
-              hint={fair !== null ? <>At market price you&apos;d get about <b className="font-normal text-ink">{fmtAmount(fair)} {tb.symbol}</b>. <button type="button" className="cursor-pointer underline" onClick={() => setMin((Number((fair * 99n) / 100n) / 1e7).toString())}>Use market −1%</button></> : "This is your asking price. Quotes below it can't be accepted."} />
-            <div className="flex gap-2">
-              <Button className="flex-1" icon="arrow-left" onClick={() => setStep(0)}>Back</Button>
-              <Button variant="dark" className="flex-1" iconRight="arrow-right" disabled={!amount || !minimum} onClick={() => setStep(2)}>Next</Button>
+            <div className="relative grid gap-2">
+              <SwapBox label="You sell" sub={usd(ta, amount)}
+                right={spendable !== undefined ? (
+                  <span className="inline-flex items-center gap-2 text-[12px] font-semibold normal-case tracking-normal">
+                    <span className="truncate">Balance {fmtAmount(spendable)}</span>
+                    <button type="button" onClick={() => setAmt(plain(spendable))} className="cursor-pointer rounded-full bg-tail/20 px-2 py-0.5 text-[10.5px] font-bold tracking-[0.04em] text-tail-ink hover:bg-tail/30">MAX</button>
+                  </span>
+                ) : <span className="text-[12px] font-medium normal-case tracking-normal">Unlock to see balance</span>}>
+                <input inputMode="decimal" autoComplete="off" placeholder="0" aria-label="Amount to sell" value={amt}
+                  onChange={(e) => { const v = e.target.value.replace(",", "."); if (/^\d*\.?\d*$/.test(v)) { setAmt(v); setDone(false); } }}
+                  className="w-full min-w-0 flex-1 bg-transparent p-0 text-[28px] tracking-[-0.04em] tabular-nums text-ink outline-none placeholder:text-ink/25 sm:text-[34px]" />
+                <SwapTokenButton token={ta} label="Token to sell" onClick={() => setView("sell")} />
+              </SwapBox>
+              <button type="button" onClick={flip} aria-label="Swap direction"
+                className="absolute left-1/2 top-1/2 z-10 grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-tail text-black shadow-[0_0_0_5px_var(--color-well),0_6px_14px_-4px_rgba(166,95,12,0.55)] transition-transform duration-500 hover:scale-[1.08]"
+                style={{ transform: `translate(-50%, -50%) rotate(${spin ? 180 : 0}deg)` }}>
+                <Icon name="flip" size={16} />
+              </button>
+              <SwapBox label="You receive" sub={fair ? `${usd(tb, fair)} at market` : usd(tb, null)}
+                right={views[b]?.spendable !== undefined ? <span className="text-[12px] font-semibold normal-case tracking-normal">Balance {fmtAmount(views[b]!.spendable)}</span> : null}>
+                <input readOnly tabIndex={-1} placeholder="0" aria-label="Estimated amount to receive" value={fair ? plain(fair) : ""}
+                  className="pointer-events-none w-full min-w-0 flex-1 bg-transparent p-0 text-[28px] tracking-[-0.04em] tabular-nums text-ink outline-none placeholder:text-ink/25 sm:text-[34px]" />
+                <SwapTokenButton token={tb} label="Token to receive" onClick={() => setView("get")} />
+              </SwapBox>
             </div>
-          </>
-        )}
-        {step === 2 && (
-          <>
-            <div className="rounded-2xl bg-well p-4 text-[14px]">
-              <Row k="You sell" v={<Amt v={amount} c={a} />} />
-              <Row k="You get at least" v={<Amt v={minimum} c={b} />} />
-              {rate && amount && minimum && <Row k="Your price" v={<span className="tabular-nums">1 {ta.symbol} = {fmtRate(Number(minimum) / Number(amount))} {tb.symbol} <span className="text-muted">(market {fmtRate(rate)})</span></span>} />}
+            <div className="mt-2 grid gap-1 rounded-[20px] bg-surface px-4 py-3 text-[13px] ring-1 ring-inset ring-ink/[0.07]">
+              <Row k="Market price" v={rate ? <span className="tabular-nums">1 {ta.symbol} ≈ {fmtRate(rate)} {tb.symbol}</span> : "—"} />
+              <Row k={`Minimum received (−${slip}%)`} v={minimum ? <Amt v={minimum} c={b} /> : "—"} />
+              <Row k="Request open for" v={EXPIRY.find((x) => x.value === exp)?.label ?? ""} />
+              <Row k="Quote" v={<span className="inline-flex items-center gap-1.5"><Icon name="clock" size={14} /> Arrives in seconds</span>} />
             </div>
-            <Field label="Request stays open for">
-              <KiteSelect value={exp} onChange={setExp} options={EXPIRY} label="Request expiry" className="w-full" />
-            </Field>
-            <p className="flex gap-2 text-[12px] leading-5 text-muted"><Icon name="lock" size={14} className="mt-0.5 shrink-0" /> The amounts are locked on your device so only you and the market maker can read them. Coffer stores only the locked copy.</p>
-            {blockers.map((x) => <StatusNote key={x} tone="warn">{x}</StatusNote>)}
-            {err && <StatusNote tone="err">{err}</StatusNote>}
-            {done && !err && <StatusNote tone="ok">Request posted. You&apos;ll see the quote in My swaps.</StatusNote>}
-            <div className="flex gap-2">
-              <Button className="flex-1" icon="arrow-left" onClick={() => setStep(1)}>Back</Button>
-              <Button variant="dark" className="flex-1" icon="send" loading={!!busy} disabled={!signer || !amount || !minimum || blockers.length > 0} onClick={() => void post()}>{busy ?? "Post request"}</Button>
+            <p className="mt-3 flex gap-2 px-1 text-[12px] leading-5 text-muted"><Icon name="lock" size={14} className="mt-0.5 shrink-0" /> The amounts are locked on your device so only you and the market maker can read them. Coffer&apos;s market maker quotes every request in seconds and settles as soon as you accept.</p>
+            <div className="mt-3 space-y-2">
+              {blockers.map((x) => <StatusNote key={x} tone="warn">{x}</StatusNote>)}
+              {err && <StatusNote tone="err">{err}</StatusNote>}
+              {done && !err && <StatusNote tone="ok">Request posted. The quote shows up in My swaps in a few seconds.</StatusNote>}
             </div>
+            <Button variant="dark" size="lg" className="mt-3 w-full" icon={busy ? undefined : "swap"} loading={!!busy}
+              disabled={!signer || !amount || !minimum || insufficient || blockers.length > 0} onClick={() => void post()}>{busy ?? cta}</Button>
           </>
         )}
       </div>
-    </Card>
+    </div>
+  );
+}
+
+function CardHead({ title, sub, onBack }: { title: string; sub?: string; onBack: () => void }) {
+  return (
+    <div className="mb-3.5 flex min-h-10 items-center gap-2.5">
+      <button type="button" aria-label="Back" onClick={onBack} className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full text-ink/70 transition-colors hover:bg-surface hover:text-ink"><Icon name="arrow-left" size={19} /></button>
+      <div className="grid min-w-0 flex-1 leading-[1.15]">
+        <span className="text-[19px] tracking-[-0.03em]">{title}</span>
+        {sub && <span className="truncate text-[12px] text-muted">{sub}</span>}
+      </div>
+    </div>
+  );
+}
+
+function SwapBox({ label, right, sub, children }: { label: string; right?: React.ReactNode; sub: string; children: React.ReactNode }) {
+  return (
+    <div className="grid gap-[3px] rounded-[20px] bg-surface px-4 pb-3 pt-3.5 shadow-[0_6px_18px_-12px_rgba(0,0,0,0.25)] ring-1 ring-inset ring-ink/[0.07] transition-shadow focus-within:ring-[1.5px] focus-within:ring-tail/60">
+      <div className="flex min-h-[22px] items-center justify-between gap-2 text-[12px] font-semibold uppercase tracking-[0.05em] text-muted">
+        <span className="shrink-0">{label}</span>
+        <span className="min-w-0 truncate">{right}</span>
+      </div>
+      <div className="flex min-h-[52px] items-center gap-2.5">{children}</div>
+      <div className="min-h-[18px] text-[12.5px] text-muted tabular-nums">≈ {sub}</div>
+    </div>
+  );
+}
+
+function SwapTokenButton({ token, label, onClick }: { token: TokenInfo; label: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={`${label}: ${token.symbol}. Change`}
+      className="ml-auto inline-flex h-[46px] max-w-[52%] shrink-0 cursor-pointer items-center gap-2 rounded-full bg-well pl-1.5 pr-3 text-[15px] text-ink ring-1 ring-inset ring-ink/[0.07] transition-[background-color,transform] duration-200 hover:-translate-y-px hover:bg-well-2">
+      <TokenLogo symbol={token.symbol} size={32} />
+      <span className="grid min-w-0 text-left leading-[1.1]">
+        <span className="truncate">{token.symbol}</span>
+        <small className="truncate text-[10.5px] text-muted">{tokenNote(token)}</small>
+      </span>
+      <Icon name="caret" size={14} className="shrink-0" />
+    </button>
+  );
+}
+
+/** Short line under a token: what backs it. */
+function tokenNote(t: TokenInfo) {
+  if (t.issuer) return `Tidepool ${t.underlyingSymbol}`;
+  return t.underlyingSymbol === "XLM" ? "Stellar XLM" : `Test ${t.underlyingSymbol}`;
+}
+
+function SwapTokenList({ side, selected, views, onBack, onPick }: { side: "sell" | "get"; selected: string; views: Record<string, { spendable: bigint } | undefined>; onBack: () => void; onPick: (contract: string) => void }) {
+  const [q, setQ] = useState("");
+  const list = DEFAULT_TOKENS.filter((t) => `${t.symbol} ${t.name} ${t.underlyingSymbol}`.toLowerCase().includes(q.trim().toLowerCase()));
+  return (
+    <>
+      <CardHead title="Select a token" sub={side === "sell" ? "You sell" : "You receive"} onBack={onBack} />
+      <label className="mb-2 flex h-11 items-center gap-2 rounded-full bg-surface px-4 ring-1 ring-inset ring-ink/[0.07] focus-within:ring-[1.5px] focus-within:ring-tail/60">
+        <Icon name="search" size={16} className="shrink-0 text-muted" />
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search tokens" aria-label="Search tokens" className="w-full min-w-0 bg-transparent text-[14px] outline-none placeholder:text-muted" />
+      </label>
+      <div className="grid gap-0.5" role="listbox" aria-label="Tokens">
+        {list.map((t) => {
+          const v = views[t.contract]?.spendable;
+          const on = t.contract === selected;
+          return (
+            <button key={t.contract} type="button" role="option" aria-selected={on} onClick={() => onPick(t.contract)}
+              className={`flex w-full cursor-pointer items-center gap-3 rounded-[14px] px-2.5 py-2 text-left transition-colors ${on ? "bg-surface ring-1 ring-inset ring-ink/[0.07]" : "hover:bg-surface"}`}>
+              <TokenLogo symbol={t.symbol} size={36} />
+              <span className="grid min-w-0 flex-1 leading-[1.2]">
+                <span className="text-[15px]">{t.symbol}</span>
+                <small className="truncate text-[11.5px] text-muted">{t.name}</small>
+              </span>
+              <span className="shrink-0 text-right text-[12.5px] tabular-nums text-ink/80">
+                {v !== undefined ? fmtAmount(v) : <span className="inline-flex items-center gap-1 text-muted"><Icon name="lock" size={12} /> Locked</span>}
+              </span>
+              {on && <Icon name="check" size={16} className="shrink-0" />}
+            </button>
+          );
+        })}
+        {!list.length && <p className="px-3 py-6 text-center text-[13px] text-muted">No token matches “{q}”.</p>}
+      </div>
+    </>
   );
 }
 
