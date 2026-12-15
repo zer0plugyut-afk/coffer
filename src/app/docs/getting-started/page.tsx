@@ -1,7 +1,7 @@
 import { A, B, Callout, DocPage, H2, Steps, UL } from "@/components/docs/doc-page";
 import { SupportedTokens } from "@/components/docs/token-list";
 
-export const metadata = { title: "Quick Start · Coffer Docs", description: "Connect a wallet, get test tokens, unlock your private key and set up your private balance." };
+export const metadata = { title: "Quick Start · Coffer (Wallet) Docs", description: "Connect a wallet, get test tokens, unlock your private key and set up your private balance." };
 
 export default function Page() {
   return (
@@ -24,7 +24,7 @@ export default function Page() {
       </p>
       <UL>
         <li><B>XLM</B>: press the faucet button next to XLM. Coffer asks the Stellar Testnet <B>Friendbot</B> to send 10,000 test XLM to your address. Friendbot funds each new account once.</li>
-        <li><B>USDC</B>, <B>EURC</B>, <B>WBTC</B> and <B>USDT</B>: press the faucet button next to each one. Coffer&apos;s in-app <B>Testnet faucet</B> sends 10,000 test USDC, EURC or USDT, or 1 test WBTC, to your account.</li>
+        <li><B>USDC</B>, <B>EURC</B>, <B>WBTC</B> and <B>USDT</B>: press the faucet button next to each one. Coffer&apos;s in-app <B>Testnet faucet</B> sends 10,000 test USDC, EURC or USDT, or 1 test WBTC, to your account. USDC and USDT are Tidepool&apos;s Testnet assets, so the first time you also sign once to add them to your account (a trustline).</li>
       </UL>
       <p>Get test XLM first, because a new account needs XLM before it can hold the other test tokens. You can shield any of these test tokens into its private version:</p>
       <SupportedTokens />

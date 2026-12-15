@@ -23,6 +23,7 @@ const NAV: { seg: string; label: string; icon: IconName; walletOnly?: boolean }[
   { seg: "/assets", label: "Assets", icon: "assets" },
   { seg: "/transactions", label: "Transactions", icon: "list" },
   { seg: "/swap", label: "Swap", icon: "swap", walletOnly: true },
+  { seg: "/earn", label: "Earn", icon: "earn", walletOnly: true },
   { seg: "/address-book", label: "Address book", icon: "book" },
   { seg: "/auditor", label: "Auditor & Proofs", icon: "auditor" },
 ];

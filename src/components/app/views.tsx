@@ -24,8 +24,9 @@ import { AssetMenu, PortfolioCard, PriceCell } from "./portfolio";
 import { mergeAmounts, type MergeEvent } from "@/lib/client/merge-amounts";
 import type { Workspace } from "./shell";
 import { SwapView } from "./swap";
+import { EarnView } from "./earn";
 
-export type Tab = "home" | "assets" | "transactions" | "swap" | "address-book" | "auditor" | "settings";
+export type Tab = "home" | "assets" | "transactions" | "swap" | "earn" | "address-book" | "auditor" | "settings";
 
 /** Picks the account the workspace looks at, then the tab. */
 export function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
@@ -50,6 +51,7 @@ export function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
   if (tab === "settings") return ws.kind === "safe" ? <SafeSettings ws={ws} /> : <Settings subject={subject} />;
   if (tab === "assets") return <Assets ws={ws} subject={subject} />;
   if (tab === "transactions") return <Transactions ws={ws} subject={subject} />;
+  if (tab === "earn") return ws.kind === "wallet" ? <EarnView subject={subject} /> : <Home ws={ws} subject={subject} />;
   if (tab === "swap") return ws.kind === "wallet" ? <SwapView subject={subject} /> : <Home ws={ws} subject={subject} />;
   return <Home ws={ws} subject={subject} />;
 }
