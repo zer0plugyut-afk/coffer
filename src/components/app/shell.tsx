@@ -18,10 +18,11 @@ export type Workspace = { kind: "wallet" | "safe"; address: string | null; base:
 const WsCtx = createContext<Workspace | null>(null);
 export const useWorkspace = () => useContext(WsCtx);
 
-const NAV: { seg: string; label: string; icon: IconName }[] = [
+const NAV: { seg: string; label: string; icon: IconName; walletOnly?: boolean }[] = [
   { seg: "", label: "Home", icon: "home" },
   { seg: "/assets", label: "Assets", icon: "assets" },
   { seg: "/transactions", label: "Transactions", icon: "list" },
+  { seg: "/swap", label: "Swap", icon: "swap", walletOnly: true },
   { seg: "/address-book", label: "Address book", icon: "book" },
   { seg: "/auditor", label: "Auditor & Proofs", icon: "auditor" },
 ];
@@ -42,7 +43,7 @@ export function AppShell({ children, ws }: { children: ReactNode; ws?: Workspace
                 <NewTxButton />
               </div>
               <nav className="flex flex-1 flex-col gap-1">
-                {NAV.map((n) => (
+                {NAV.filter((n) => !n.walletOnly || ws.kind === "wallet").map((n) => (
                   <NavItem key={n.seg} href={ws.base + n.seg} label={n.label} icon={n.icon} active={active(n.seg)} />
                 ))}
               </nav>
@@ -62,7 +63,7 @@ export function AppShell({ children, ws }: { children: ReactNode; ws?: Workspace
                   <NewTxButton compact />
                 </div>
                 <nav className="flex gap-1 overflow-x-auto px-4 py-2">
-                  {[...NAV, ...NAV_BOTTOM].map((n) => (
+                  {[...NAV.filter((n) => !n.walletOnly || ws.kind === "wallet"), ...NAV_BOTTOM].map((n) => (
                     <Link key={n.seg} href={ws.base + n.seg} className={`shrink-0 rounded-full px-3.5 py-2 text-[14px] ${active(n.seg) ? "bg-ink text-on-ink" : "text-ink/55"}`}>
                       {n.label}
                     </Link>

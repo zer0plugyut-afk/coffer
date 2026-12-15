@@ -110,6 +110,23 @@ Each token row ends with a three-dot button that opens a menu for that token:
 
 The token is already picked when the action opens. If the private balance for that token isn't set up yet, the setup step comes first. In a Safe, the menu proposes the action.
 
+### Confidential swap
+
+Trade one private token for another (any pair of the 5) with a market maker, request-for-quote style. Swap is in the personal wallet's sidebar at `/app/wallet/swap`.
+
+| Step | Who | What happens |
+| --- | --- | --- |
+| Post a request | Taker | Picks the token to sell, the token to get, the amount, the least they'll accept and how long the request stays open. A live market price from `/api/prices` is shown next to the asking price. |
+| Quote or decline | Market maker | Reads the request on the **Maker desk** tab and sends a quote (amount and how long it's good for), or declines. The quote carries the maker's private payment, made in the maker's browser. |
+| Accept or cancel | Taker | The taker's browser opens the maker's payment, checks it covers the minimum, makes the taker's payment and signs. Or the taker cancels. |
+| Settle | Market maker | The maker's browser checks the taker's payment and submits the settlement. Both payments land in one transaction. |
+
+Each swap shows a timeline: Posted, Quoted, Accepted, Settling, Settled (with the transaction link), or Declined, Cancelled or Expired. Requests and quotes expire on their own. My swaps and the Maker desk are paginated, 8 rows per page.
+
+**Who can read amounts.** The taker's browser seals the amount and minimum to each market maker's viewing public key on the sell token, plus a copy to the taker's own key. The maker seals the quoted amount back to the taker's viewing key on the buy token, plus a copy for itself. Sealing uses the confidential token's own scheme (ephemeral key `R = r·H`, shared secret `ecdh(r, PVK)`, the token's amount mask), so only the matching viewing key opens it. Coffer's server stores only sealed copies, the token pair, the accounts and the times. Before signing, each side opens the payment it receives as its recipient and checks the decrypted amount against the payment's amount commitment.
+
+**Market makers** are set with `COFFER_MAKER_ADDRESSES`. A maker account needs a private balance on all 5 tokens.
+
 ### Merge amounts
 
 Merge rows in the activity and on the read-only viewing page show the amount moved, for example "Moved 5.00 cXLM to spendable". A merge folds everything in pending into spendable, so the amount is rebuilt from the shields and private payments received since the previous merge. If part of that history can't be read, the row shows no amount rather than a wrong one.
@@ -172,7 +189,7 @@ Coffer uses plain names in the app. Each one matches a call on the OpenZeppelin 
 | **Frontend** | Next.js 16 (App Router) and React 19. The browser makes zero-knowledge proofs with bb.js (Barretenberg), served from `public/vendor/bb`. The browser never calls Stellar RPC directly; it uses Coffer's `/api/rpc`. |
 | **Server and indexer** | Next.js API routes on Node.js. A SQLite database (`coffer.sqlite`, via Node's built-in `node:sqlite`) stores indexed confidential-token events, the token list, Safe records and proposals, and saved proofs. It lives in `/data` when a volume is mounted, otherwise in `.data`. |
 | **Chain** | Soroban contracts on Stellar Testnet: OpenZeppelin confidential tokens, verifier, factory and auditor registry, plus Coffer's Safe contracts. The chain is the source of truth. |
-| **Contracts** | `contracts/coffer-safe` (M-of-N smart account) and `contracts/coffer-test-token` (mintable SEP-41 test token). |
+| **Contracts** | `contracts/coffer-safe` (M-of-N smart account), `contracts/coffer-swap` (swap settler) and `contracts/coffer-test-token` (mintable SEP-41 test token). |
 
 ### API routes
 
@@ -193,6 +210,10 @@ Coffer uses plain names in the app. Each one matches a call on the OpenZeppelin 
 | `/api/safes/[address]/proposals` | GET | The Safe's proposals. |
 | `/api/safes/[address]/proposals` | POST | A co-signer proposes a prepared Safe call and signs it. |
 | `/api/safes/[address]/proposals/[id]` | POST | Approve, reject, or record the execution of one proposal. |
+| `/api/swaps` | GET | Swap settings (settler contract, market makers) and, with `?address=G…`, that account's swaps and, for a market maker, the requests shared with it. Amounts are sealed. |
+| `/api/swaps` | POST | Posts a swap request with sealed amounts, signed by the taker. |
+| `/api/swaps/[id]` | GET | One swap with its timeline. |
+| `/api/swaps/[id]` | POST | `quote` or `decline` (maker), `cancel` or `accept` (taker), and `settle` (maker submits the signed settlement). |
 | `/api/proofs` | POST | Saves a payment proof and returns its `/proof/…` link. |
 | `/api/proofs/[id]` | GET | One stored proof with its transaction details. |
 
@@ -203,7 +224,7 @@ Coffer uses plain names in the app. Each one matches a call on the OpenZeppelin 
 | `/` | Landing page |
 | `/app` | Your Accounts & Safes |
 | `/app/new` | New transaction |
-| `/app/wallet/[tab]` | Personal wallet (Home, Assets, Transactions, Address book, Auditor & Proofs, Settings) |
+| `/app/wallet/[tab]` | Personal wallet (Home, Assets, Transactions, Swap, Address book, Auditor & Proofs, Settings) |
 | `/app/safe/[address]/[tab]` | A Confidential Safe |
 | `/view/[address]` | Read-only auditor viewing page |
 | `/proof/[id]` | Payment proof receipt |
@@ -217,6 +238,7 @@ All addresses are in [`src/lib/deployment.json`](src/lib/deployment.json).
 | --- | --- |
 | Proof verifier | `CAN45PFA5CVUCU3JB77IE2JNWNTRCDWMRNG55U452L3N2IOCAGOLTUVQ` |
 | Confidential token factory | `CAWPCXMW47UET5Z4N5T44PRDGAY6CZVP2O2JDEBL7YWEUHJGQ2BR4L6R` |
+| Coffer Swap (settler) | `CCZJOPQTMEOTCJVK5CJOOFZ5TNIPRY6ABMSOX6ALM37MRSVTUGDC6E3P` |
 | Auditor registry (ConfidentialAuditor) | `CA66EEXV4LCEHSDBUO3YQSGFL3XBIQWKZ6DSAVQE5O2I5YQ5KISTNKZ2` |
 | Registry manager (operator) | `GB3V4JMDPMP54I65RDDH2UINOBUYQDV7HR4V4HEENZ7TA3V2LDFCZANZ` |
 | Coffer Safe code hash (WASM) | `a67de1ccfd503772c590ee6df8d2250d58e5c91e3b093da2bd256f0c2f7ea5bd` |
@@ -234,7 +256,7 @@ Every Coffer Safe is its own contract deployed from the Coffer Safe code above. 
 
 ## Smart contracts
 
-Both contracts are Rust Soroban contracts using `soroban-sdk` 28, in the workspace under [`contracts/`](contracts).
+All three contracts are Rust Soroban contracts using `soroban-sdk` 28, in the workspace under [`contracts/`](contracts).
 
 ### Coffer Safe (`contracts/coffer-safe`)
 
@@ -247,6 +269,17 @@ An M-of-N custom account. The network calls `__check_auth` whenever the Safe aut
 | `owners()` | Returns the co-signer public keys. |
 | `threshold()` | Returns how many approvals are needed. |
 | `update_owners(owners, threshold)` | Replaces the co-signers and threshold. Needs the Safe's own M-of-N authorization. |
+
+### Coffer Swap (`contracts/coffer-swap`)
+
+Settles a confidential swap: the taker pays `token_a` to the maker and the maker pays `token_b` to the taker, as two `confidential_transfer` calls inside one `settle` call. Either both land or neither does.
+
+| Function | Purpose |
+| --- | --- |
+| `settle(quote_id, expiry_ledger, taker, token_a, data_a, maker, token_b, data_b)` | Runs both transfers. The taker authorizes `(quote_id, expiry_ledger, token_a, maker, token_b, sha256(data_b))` plus their own transfer, and the maker authorizes `(quote_id, expiry_ledger, token_b, taker, token_a, sha256(data_a))` plus theirs, so each signature works only with the exact counterparty payment. |
+| `is_settled(quote_id)` | True once a quote has settled. |
+
+It rejects a quote that already settled (error 2), an expired quote (1), the same token on both sides (3), the same account on both sides (4) and a quote that ends more than 17,280 ledgers (about 24 hours) away (5). The replay guard lasts longer than any quote it accepts. Unit tests: `cargo test -p coffer-swap`.
 
 ### Coffer test token (`contracts/coffer-test-token`)
 
@@ -288,12 +321,13 @@ All are optional for local development; defaults point at public Stellar Testnet
 | Variable | Purpose |
 | --- | --- |
 | `COFFER_OPERATOR_SECRET` | Secret key of Coffer's operator account, used by the server to mint faucet test tokens and register Safe auditor IDs. Set it only as a server secret. |
+| `COFFER_MAKER_ADDRESSES` | Market maker accounts for Swap: comma-separated `G…` addresses. Each needs a private balance on all 5 tokens. |
 | `COFFER_DATA_DIR` | Folder for the SQLite database. Defaults to `/data` if it exists, otherwise `.data`. |
 | `COINGECKO_API_KEY` | CoinGecko Pro API key for prices. Without it the public CoinGecko API is used. |
 | `STELLAR_RPC_URL` | Stellar Testnet RPC URL. |
 | `STELLAR_HORIZON_URL` | Stellar Testnet Horizon URL. |
 
-The setup scripts `scripts/setup-testnet.mjs` and `scripts/deploy-test-tokens.mjs` also read `RPC_URL` and `SECRETS_FILE`. `scripts/e2e.mjs` and `scripts/e2e-safe.mjs` run end-to-end checks on Testnet.
+The setup scripts `scripts/setup-testnet.mjs` and `scripts/deploy-test-tokens.mjs` also read `RPC_URL` and `SECRETS_FILE`. `scripts/e2e.mjs`, `scripts/e2e-safe.mjs` and `scripts/e2e-swap.mjs` run end-to-end checks on Testnet. `node scripts/e2e-swap.mjs [baseUrl]` runs a settled, a declined, a cancelled and an expired swap with two test wallets.
 
 ## Deploying on Railway
 
@@ -321,6 +355,7 @@ Coffer runs as a Node service on Railway.
 coffer/
 ├── contracts/
 │   ├── coffer-safe/            # M-of-N Safe smart account (Rust)
+│   ├── coffer-swap/            # swap settler (Rust)
 │   ├── coffer-test-token/      # SEP-41 mintable test token (Rust)
 │   └── wasm/                   # prebuilt contract WASM
 ├── public/
@@ -332,7 +367,8 @@ coffer/
 │   ├── setup-testnet.mjs       # Testnet setup
 │   ├── deploy-test-tokens.mjs  # deploys the test tokens
 │   ├── e2e.mjs                 # wallet end-to-end check
-│   └── e2e-safe.mjs            # Safe end-to-end check
+│   ├── e2e-safe.mjs            # Safe end-to-end check
+│   └── e2e-swap.mjs            # Swap end-to-end check
 ├── src/
 │   ├── app/
 │   │   ├── api/                # server API routes
@@ -348,7 +384,8 @@ coffer/
 │       ├── config.ts
 │       ├── deployment.json     # Testnet addresses
 │       ├── docs-nav.ts
-│       └── safe-core.ts
+│       ├── safe-core.ts
+│       └── swap-core.ts        # swap sealing, checks and signatures
 ├── package.json
 └── railway.json
 ```
@@ -362,6 +399,7 @@ The in-app docs have one page per topic:
 | Overview | [`/docs`](https://coffer-production-3f30a51f.up.railway.app/docs) |
 | Quick Start | [`/docs/getting-started`](https://coffer-production-3f30a51f.up.railway.app/docs/getting-started) |
 | Personal Confidential Wallet | [`/docs/personal-wallet`](https://coffer-production-3f30a51f.up.railway.app/docs/personal-wallet) |
+| Confidential Swap | [`/docs/swap`](https://coffer-production-3f30a51f.up.railway.app/docs/swap) |
 | Creating a Confidential Safe | [`/docs/confidential-safes`](https://coffer-production-3f30a51f.up.railway.app/docs/confidential-safes) |
 | Proposing, Co-Signing & Executing | [`/docs/co-signing-and-queue`](https://coffer-production-3f30a51f.up.railway.app/docs/co-signing-and-queue) |
 | Selective Disclosure Proofs | [`/docs/selective-disclosure`](https://coffer-production-3f30a51f.up.railway.app/docs/selective-disclosure) |

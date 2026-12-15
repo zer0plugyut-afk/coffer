@@ -44,6 +44,7 @@ export default function Page() {
         head={["Contract", "What it does", "Address"]}
         rows={[
           ["Confidential Token Factory", "OpenZeppelin's demo factory. Coffer deployed all 5 confidential tokens through it.", <AddrCopy key="f" value={CONTRACTS.factory} />],
+          ["Coffer Swap", "Coffer's swap contract. Settles both private payments of a swap in one call.", <AddrCopy key="sw" value={CONTRACTS.swap} />],
           ["Proof verifier", "Checks the zero-knowledge proofs for setup, private transfers, unshields and disclosures.", <AddrCopy key="v" value={CONTRACTS.verifier} />],
           ["Auditor registry (Coffer)", "OpenZeppelin's ConfidentialAuditor contract, deployed by Coffer. ID 0 is Coffer's Testnet auditor; each Safe gets its own ID.", <AddrCopy key="r" value={CONTRACTS.auditor} />],
           ["XLM Stellar Asset Contract", "The standard contract for native XLM, used when shielding and unshielding.", <AddrCopy key="x" value={CONTRACTS.xlmSac} />],

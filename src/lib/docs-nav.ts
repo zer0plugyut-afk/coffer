@@ -12,7 +12,10 @@ export const DOC_GROUPS: DocGroup[] = [
   },
   {
     label: "Personal Wallet",
-    pages: [{ slug: "personal-wallet", title: "Personal Confidential Wallet", nav: "Personal Wallet", description: "Shield, merge, send privately, unshield, and switch between private and public views." }],
+    pages: [
+      { slug: "personal-wallet", title: "Personal Confidential Wallet", nav: "Personal Wallet", description: "Shield, merge, send privately, unshield, and switch between private and public views." },
+      { slug: "swap", title: "Confidential Swap", nav: "Swap", description: "Swap one private token for another with a market maker. Amounts stay private and both sides settle in one transaction." },
+    ],
   },
   {
     label: "Confidential Safes",
