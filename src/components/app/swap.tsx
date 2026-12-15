@@ -17,9 +17,9 @@ import { Addr, TxLink } from "./bits";
 import { fmtUsd, usePrices } from "./portfolio";
 import { TokenLogo, TokenPicker } from "./token-ui";
 
-const STATUS: Record<Swap["status"], { label: string; tone: "neutral" | "green" | "amber" | "red" | "blue" }> = {
-  posted: { label: "Waiting for quote", tone: "blue" },
-  quoted: { label: "Quote ready", tone: "amber" },
+const STATUS: Record<Swap["status"], { label: string; tone: "neutral" | "green" | "red" | "blue" }> = {
+  posted: { label: "Waiting for quote", tone: "neutral" },
+  quoted: { label: "Quote ready", tone: "blue" },
   accepted: { label: "Accepted", tone: "blue" },
   settling: { label: "Settling", tone: "blue" },
   settled: { label: "Settled", tone: "green" },
@@ -179,7 +179,7 @@ function NewRequest({ subject, makers, isMaker }: { subject: string; makers: str
 
   return (
     <div className="relative overflow-hidden rounded-[28px] bg-well p-3.5 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.35)] ring-1 ring-inset ring-ink/[0.06] sm:p-[18px]">
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[120px] bg-gradient-to-b from-tail/[0.14] to-transparent" />
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[120px] bg-gradient-to-b from-pill-blue-bg to-transparent" />
       <div className="relative">
         {view === "sell" || view === "get" ? (
           <SwapTokenList side={view} selected={view === "sell" ? a : b} views={views} onBack={() => setView("main")} onPick={(v) => choose(view, v)} />
@@ -220,7 +220,7 @@ function NewRequest({ subject, makers, isMaker }: { subject: string; makers: str
                 right={spendable !== undefined ? (
                   <span className="inline-flex items-center gap-2 text-[12px] font-semibold normal-case tracking-normal">
                     <span className="truncate">Balance {fmtAmount(spendable)}</span>
-                    <button type="button" onClick={() => setAmt(plain(spendable))} className="cursor-pointer rounded-full bg-tail/20 px-2 py-0.5 text-[10.5px] font-bold tracking-[0.04em] text-tail-ink hover:bg-tail/30">MAX</button>
+                    <button type="button" onClick={() => setAmt(plain(spendable))} className="cursor-pointer rounded-full bg-pill-blue-bg px-2 py-0.5 text-[10.5px] font-bold tracking-[0.04em] text-pill-blue hover:brightness-95">MAX</button>
                   </span>
                 ) : <span className="text-[12px] font-medium normal-case tracking-normal">Unlock to see balance</span>}>
                 <input inputMode="decimal" autoComplete="off" placeholder="0" aria-label="Amount to sell" value={amt}
@@ -229,7 +229,7 @@ function NewRequest({ subject, makers, isMaker }: { subject: string; makers: str
                 <SwapTokenButton token={ta} label="Token to sell" onClick={() => setView("sell")} />
               </SwapBox>
               <button type="button" onClick={flip} aria-label="Swap direction"
-                className="absolute left-1/2 top-1/2 z-10 grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-tail text-black shadow-[0_0_0_5px_var(--color-well),0_6px_14px_-4px_rgba(166,95,12,0.55)] transition-transform duration-500 hover:scale-[1.08]"
+                className="absolute left-1/2 top-1/2 z-10 grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-pill-blue text-paper shadow-[0_0_0_5px_var(--color-well),0_6px_14px_-4px_var(--color-pill-blue-bg)] transition-transform duration-500 hover:scale-[1.08]"
                 style={{ transform: `translate(-50%, -50%) rotate(${spin ? 180 : 0}deg)` }}>
                 <Icon name="flip" size={16} />
               </button>
@@ -275,7 +275,7 @@ function CardHead({ title, sub, onBack }: { title: string; sub?: string; onBack:
 
 function SwapBox({ label, right, sub, children }: { label: string; right?: React.ReactNode; sub: string; children: React.ReactNode }) {
   return (
-    <div className="grid gap-[3px] rounded-[20px] bg-surface px-4 pb-3 pt-3.5 shadow-[0_6px_18px_-12px_rgba(0,0,0,0.25)] ring-1 ring-inset ring-ink/[0.07] transition-shadow focus-within:ring-[1.5px] focus-within:ring-tail/60">
+    <div className="grid gap-[3px] rounded-[20px] bg-surface px-4 pb-3 pt-3.5 shadow-[0_6px_18px_-12px_rgba(0,0,0,0.25)] ring-1 ring-inset ring-ink/[0.07] transition-shadow focus-within:ring-[1.5px] focus-within:ring-pill-blue/50">
       <div className="flex min-h-[22px] items-center justify-between gap-2 text-[12px] font-semibold uppercase tracking-[0.05em] text-muted">
         <span className="shrink-0">{label}</span>
         <span className="min-w-0 truncate">{right}</span>
@@ -302,7 +302,7 @@ function SwapTokenButton({ token, label, onClick }: { token: TokenInfo; label: s
 
 /** Short line under a token: what backs it. */
 function tokenNote(t: TokenInfo) {
-  if (t.issuer) return `Tidepool ${t.underlyingSymbol}`;
+  if (t.issuer) return `NEAR Intents ${t.underlyingSymbol}`;
   return t.underlyingSymbol === "XLM" ? "Stellar XLM" : `Test ${t.underlyingSymbol}`;
 }
 
@@ -312,7 +312,7 @@ function SwapTokenList({ side, selected, views, onBack, onPick }: { side: "sell"
   return (
     <>
       <CardHead title="Select a token" sub={side === "sell" ? "You sell" : "You receive"} onBack={onBack} />
-      <label className="mb-2 flex h-11 items-center gap-2 rounded-full bg-surface px-4 ring-1 ring-inset ring-ink/[0.07] focus-within:ring-[1.5px] focus-within:ring-tail/60">
+      <label className="mb-2 flex h-11 items-center gap-2 rounded-full bg-surface px-4 ring-1 ring-inset ring-ink/[0.07] focus-within:ring-[1.5px] focus-within:ring-pill-blue/50">
         <Icon name="search" size={16} className="shrink-0 text-muted" />
         <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search tokens" aria-label="Search tokens" className="w-full min-w-0 bg-transparent text-[14px] outline-none placeholder:text-muted" />
       </label>
