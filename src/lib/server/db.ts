@@ -1,0 +1,66 @@
+import "server-only";
+import { existsSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { DEFAULT_TOKENS } from "@/lib/config";
+
+/** One SQLite file for the indexer, token list and Safe records. /data is a Railway volume when mounted. */
+function dataDir() {
+  const dir = process.env.COFFER_DATA_DIR || (existsSync("/data") ? "/data" : join(process.cwd(), ".data"));
+  mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+const g = globalThis as unknown as { __cofferDb?: DatabaseSync };
+
+export function db(): DatabaseSync {
+  if (g.__cofferDb) return g.__cofferDb;
+  const d = new DatabaseSync(join(dataDir(), "coffer.sqlite"));
+  d.exec(`
+    PRAGMA journal_mode = WAL;
+    CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS tokens (
+      contract TEXT PRIMARY KEY, symbol TEXT NOT NULL, name TEXT NOT NULL, underlying TEXT NOT NULL,
+      underlying_symbol TEXT NOT NULL, decimals INTEGER NOT NULL, factory TEXT NOT NULL, added_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS events (
+      id TEXT PRIMARY KEY, contract TEXT NOT NULL, ledger INTEGER NOT NULL, closed_at TEXT, tx_hash TEXT NOT NULL,
+      type TEXT NOT NULL, a1 TEXT, a2 TEXT, a3 TEXT, amount TEXT, auditor_id INTEGER, topic_xdr TEXT NOT NULL, value_xdr TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS events_a1 ON events(a1);
+    CREATE INDEX IF NOT EXISTS events_a2 ON events(a2);
+    CREATE INDEX IF NOT EXISTS events_ledger ON events(ledger);
+    CREATE TABLE IF NOT EXISTS safe_accounts (
+      address TEXT PRIMARY KEY, name TEXT NOT NULL, threshold INTEGER NOT NULL, owners TEXT NOT NULL, creator TEXT NOT NULL,
+      auditor_id INTEGER NOT NULL UNIQUE, auditor_key TEXT NOT NULL, auditor_tx TEXT, vault TEXT NOT NULL, created_tx TEXT, created_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS safe_proposals (
+      id TEXT PRIMARY KEY, safe TEXT NOT NULL, kind TEXT NOT NULL, to_addr TEXT, sealed TEXT, call TEXT NOT NULL,
+      proposer TEXT NOT NULL, signatures TEXT NOT NULL DEFAULT '{}', rejections TEXT NOT NULL DEFAULT '{}',
+      status TEXT NOT NULL, exec_hash TEXT, executed_by TEXT, expires_at_ledger INTEGER NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS safe_proposals_safe ON safe_proposals(safe, created_at);
+    CREATE TABLE IF NOT EXISTS disclosure_proofs (
+      id TEXT PRIMARY KEY, tx_hash TEXT NOT NULL, token_symbol TEXT NOT NULL, token_contract TEXT NOT NULL, role TEXT NOT NULL,
+      amount_display TEXT, sender_address TEXT, recipient_address TEXT, proof_json TEXT NOT NULL, created_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS disclosure_proofs_tx ON disclosure_proofs(tx_hash);
+  `);
+  const cols = (d.prepare("PRAGMA table_info(safe_proposals)").all() as { name: string }[]).map((c) => c.name);
+  if (!cols.includes("token")) d.exec("ALTER TABLE safe_proposals ADD COLUMN token TEXT");
+  const ins = d.prepare(
+    "INSERT OR IGNORE INTO tokens (contract, symbol, name, underlying, underlying_symbol, decimals, factory, added_at) VALUES (?,?,?,?,?,?,?,?)",
+  );
+  d.prepare(`DELETE FROM tokens WHERE contract NOT IN (${DEFAULT_TOKENS.map(() => "?").join(",")})`).run(...DEFAULT_TOKENS.map((t) => t.contract));
+  for (const t of DEFAULT_TOKENS) ins.run(t.contract, t.symbol, t.name, t.underlying, t.underlyingSymbol, t.decimals, t.factory, Date.now());
+  g.__cofferDb = d;
+  return d;
+}
+
+export function getMeta(k: string): string | undefined {
+  const r = db().prepare("SELECT v FROM meta WHERE k = ?").get(k) as { v: string } | undefined;
+  return r?.v;
+}
+export function setMeta(k: string, v: string) {
+  db().prepare("INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").run(k, v);
+}
