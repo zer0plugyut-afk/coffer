@@ -33,7 +33,7 @@ export default function Page() {
       <H3>Which tokens does Coffer support?</H3>
       <p>Coffer supports 5 tokens on Stellar Testnet. Each public token has a private version: XLM becomes cXLM, USDC becomes cUSDC, EURC becomes cEURC, WBTC becomes cWBTC, and USDT becomes cUSDT. Each token has its own private balance, so you choose the token for every shield, unshield, merge or private payment.</p>
       <H3>How do I get test tokens?</H3>
-      <p>Open <B>Add funds</B>, or the faucet on the Assets page. Test XLM comes from Stellar Testnet Friendbot. Test USDC and USDT are Tidepool&apos;s Testnet USDC and USDT (the faucet adds them to your account first, one signature), and test EURC and WBTC are Coffer&apos;s own test tokens. All come from Coffer&apos;s Testnet faucet. Get test XLM first.</p>
+      <p>Open <B>Add funds</B>, or the faucet on the Assets page. Test XLM comes from Stellar Testnet Friendbot. Test USDC and USDT are NEAR Intents testnet USDC and USDT (via <A href="https://www.usetidepool.tech">Tidepool</A>, the testnet version of NEAR Intents) (the faucet adds them to your account first, one signature), and test EURC and WBTC are Coffer&apos;s own test tokens. All come from Coffer&apos;s Testnet faucet. Get test XLM first.</p>
 
       <H2>Using Coffer</H2>
       <H3>Why can&apos;t I send to someone?</H3>

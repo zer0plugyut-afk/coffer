@@ -66,9 +66,9 @@ export function EarnView({ subject }: { subject: string }) {
           steps={[
             { label: "Get test USDC and make it private", state: "done", detail: "Add USDC to your account, claim test USDC, then make it private. Your private USDC balance is hidden on Stellar." },
             { label: "Deposit privately", state: "done", detail: "You send private USDC to Earn. Nobody can see how much." },
-            { label: "Batched and bridged", state: "done", detail: "Earn groups deposits into a batch, unwraps the total and moves it to Ethereum Sepolia through Tidepool. Only the batch total is public." },
-            { label: "Earning in the Morpho vault", state: "done", detail: "The batch goes into the Coffer Earn USDC vault, which lends on Morpho. You get private cEARN shares for your part." },
-            { label: "Withdraw any time", state: "done", detail: "Send your shares back. Earn takes them out of the vault, bridges them back and sends you private USDC." },
+            { label: "Batched, unwrapped and routed", state: "done", detail: <>Earn groups deposits into a batch and unwraps the total, then routes it through NEAR Intents (via <a href="https://www.usetidepool.tech" target="_blank" rel="noreferrer" className="underline">Tidepool</a>, the testnet version of NEAR Intents) to USDC on Ethereum Sepolia. Only the batch total is public.</> },
+            { label: "Deposited into the Morpho vault", state: "done", detail: "The Sepolia USDC is deposited into the Coffer Earn USDC vault, which lends on Morpho. You get private cEARN shares for your part." },
+            { label: "Withdraw any time", state: "done", detail: "The reverse: send your shares back, Earn redeems them from the Morpho vault, routes the USDC through NEAR Intents back to Stellar, wraps it and sends you private USDC." },
           ]}
         />
         <p className="mt-4 text-[13px] leading-5 text-muted">Each bridge trip costs about 0.26%. Coffer&apos;s Earn service reads your amount so it can give you the right number of shares. It never shows it to anyone else.</p>
@@ -436,7 +436,7 @@ function Detail({ r, onClose }: { r: EarnRequest; onClose: () => void }) {
   const done = r.steps.find((s) => s.s === "done");
   const WHERE: Record<string, string> = {
     batched: "Grouped with other requests into one batch.", unwrapped: "The batch total left the private USDC pool on Stellar.",
-    out_of_vault: "Your part came out of the Morpho vault on Sepolia.", bridging: "Moving through Tidepool between Stellar and Ethereum Sepolia.",
+    out_of_vault: "Your part came out of the Morpho vault on Sepolia.", bridging: "Routing through NEAR Intents between Stellar and Ethereum Sepolia.",
     in_vault: "Deposited into the Coffer Earn USDC vault on Morpho.", done: "USDC is back in your private balance.",
   };
   return (

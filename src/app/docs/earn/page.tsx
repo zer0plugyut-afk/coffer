@@ -17,15 +17,15 @@ export default function Page() {
           ["3. Deposit", "Set up your private shares once, pick an amount and deposit. The smallest deposit is 1 USDC."],
         ]}
       />
-      <p>The test USDC here is Tidepool&apos;s Testnet USDC, the one Tidepool moves between Stellar and Ethereum Sepolia. It is the same USDC as everywhere else in Coffer, so your cUSDC works for Earn, swaps and sends alike.</p>
+      <p>The test USDC here is NEAR Intents testnet USDC (via <A href="https://www.usetidepool.tech">Tidepool</A>, the testnet version of NEAR Intents), the one NEAR Intents moves between Stellar and Ethereum Sepolia. It is the same USDC as everywhere else in Coffer, so your cUSDC works for Earn, swaps and sends alike.</p>
 
       <H2>What happens to a deposit</H2>
       <p>Each deposit shows its progress in <B>Your deposits and withdrawals</B>, with the time of each step in your own time zone and a link to each transaction:</p>
       <UL>
         <li><B>Batched</B>: Earn checked your private payment and added it to the next batch.</li>
-        <li><B>Unwrapped</B>: Earn took the batch total out of the private USDC pool.</li>
-        <li><B>Bridging</B>: Tidepool moves the batch to Ethereum Sepolia. This takes about a minute.</li>
-        <li><B>In vault</B>: the batch is in the Coffer Earn USDC vault and earning. Earn then sends you your private cEARN shares.</li>
+        <li><B>Unwrapped</B>: Earn took the batch total out of the private USDC pool, back to public Stellar USDC.</li>
+        <li><B>Bridging</B>: the batch is routed through NEAR Intents to USDC on Ethereum Sepolia. This takes about a minute.</li>
+        <li><B>In vault</B>: the Sepolia USDC is deposited into the Coffer Earn USDC Morpho vault and earning. Earn then sends you your private cEARN shares.</li>
       </UL>
       <H3>Withdrawing</H3>
       <p>Pick how many shares to withdraw. The steps run the other way: <B>Batched</B>, <B>Out of vault</B>, <B>Bridging</B> and <B>Back in wallet</B>. If the market doesn&apos;t have enough free USDC for your withdrawal, Earn repays part of the test loan first. Your USDC arrives as a pending private balance, so use <B>Move to spendable</B> before you use it.</p>
@@ -49,7 +49,7 @@ export default function Page() {
         <li><B>Private:</B> how much each person deposits, withdraws or holds. Your deposit is a private send, and your shares arrive as private sends.</li>
         <li><B>Coffer&apos;s Earn service</B> reads the amount of each private payment it receives so it can give you the right number of shares. The app gets only a copy of your amount locked to your own key.</li>
       </UL>
-      <Callout title="Fees">Each bridge trip through Tidepool costs about 0.26%, so a deposit and a withdrawal together cost about 0.5%.</Callout>
+      <Callout title="Fees">Each bridge trip through NEAR Intents costs about 0.26%, so a deposit and a withdrawal together cost about 0.5%.</Callout>
 
       <H2>Names in the app and on chain</H2>
       <Table

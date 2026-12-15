@@ -48,10 +48,10 @@ export default function Page() {
           ["Proof verifier", "Checks the zero-knowledge proofs for setup, private transfers, unshields and disclosures.", <AddrCopy key="v" value={CONTRACTS.verifier} />],
           ["Auditor registry (Coffer)", "OpenZeppelin's ConfidentialAuditor contract, deployed by Coffer. ID 0 is Coffer's Testnet auditor; each Safe gets its own ID.", <AddrCopy key="r" value={CONTRACTS.auditor} />],
           ["XLM Stellar Asset Contract", "The standard contract for native XLM, used when shielding and unshielding.", <AddrCopy key="x" value={CONTRACTS.xlmSac} />],
-          ["Tidepool USDC", "Tidepool's Testnet USDC (USDC:GDXABUSRHP4YA5CELHLNJQ4M3TX2BSJ6PEMDFCG2RA4PQLAQLRMFFQAN), through its Stellar Asset Contract. Backs cUSDC.", <AddrCopy key="tu" value={DEFAULT_TOKENS.find((t) => t.underlyingSymbol === "USDC")!.underlying} />],
+          ["NEAR Intents USDC", <>NEAR Intents testnet USDC (via <A href="https://www.usetidepool.tech">Tidepool</A>, the testnet version of NEAR Intents): USDC:GDXABUSRHP4YA5CELHLNJQ4M3TX2BSJ6PEMDFCG2RA4PQLAQLRMFFQAN, through its Stellar Asset Contract. Backs cUSDC.</>, <AddrCopy key="tu" value={DEFAULT_TOKENS.find((t) => t.underlyingSymbol === "USDC")!.underlying} />],
           ["Test EURC", "Coffer's mintable test EURC. The Testnet faucet mints it.", <AddrCopy key="te" value={DEFAULT_TOKENS.find((t) => t.underlyingSymbol === "EURC")!.underlying} />],
           ["Test WBTC", "Coffer's mintable test WBTC. The Testnet faucet mints it.", <AddrCopy key="tw" value={DEFAULT_TOKENS.find((t) => t.underlyingSymbol === "WBTC")!.underlying} />],
-          ["Tidepool USDT", "Tidepool's Testnet USDT (USDT:GDXABUSRHP4YA5CELHLNJQ4M3TX2BSJ6PEMDFCG2RA4PQLAQLRMFFQAN), through its Stellar Asset Contract. Backs cUSDT.", <AddrCopy key="tt" value={DEFAULT_TOKENS.find((t) => t.underlyingSymbol === "USDT")!.underlying} />],
+          ["NEAR Intents USDT", "NEAR Intents testnet USDT (USDT:GDXABUSRHP4YA5CELHLNJQ4M3TX2BSJ6PEMDFCG2RA4PQLAQLRMFFQAN), through its Stellar Asset Contract. Backs cUSDT.", <AddrCopy key="tt" value={DEFAULT_TOKENS.find((t) => t.underlyingSymbol === "USDT")!.underlying} />],
           ["Registry manager", "The Coffer account that manages the auditor registry and pays for Safe auditor registrations.", <AddrCopy key="o" value={OPERATOR} />],
         ]}
       />
@@ -65,7 +65,7 @@ export default function Page() {
 
       <H2>Testnet faucet</H2>
       <p>
-        The faucet in <B>Add funds</B> and on the Assets page gives you test tokens in one click. <B>XLM</B> comes from Stellar Testnet Friendbot, which sends 10,000 test XLM to a new account once. <B>USDC</B> and <B>USDT</B> are Tidepool&apos;s Testnet USDC and USDT (the same assets Tidepool bridges to Ethereum Sepolia): the faucet adds them to your account (one signature, a trustline) and sends 10,000 of each from Coffer&apos;s float. <B>EURC</B> gives 10,000 and <B>WBTC</B> gives 1, minted by Coffer to your account. Get test XLM first, because a new account needs it before it can hold the other test tokens. All test tokens have no value.
+        The faucet in <B>Add funds</B> and on the Assets page gives you test tokens in one click. <B>XLM</B> comes from Stellar Testnet Friendbot, which sends 10,000 test XLM to a new account once. <B>USDC</B> and <B>USDT</B> are NEAR Intents testnet USDC and USDT (via <A href="https://www.usetidepool.tech">Tidepool</A>, the testnet version of NEAR Intents) (the same assets NEAR Intents bridges to Ethereum Sepolia): the faucet adds them to your account (one signature, a trustline) and sends 10,000 of each from Coffer&apos;s float. <B>EURC</B> gives 10,000 and <B>WBTC</B> gives 1, minted by Coffer to your account. Get test XLM first, because a new account needs it before it can hold the other test tokens. All test tokens have no value.
       </p>
       <Callout tone="info">Coffer&apos;s backend reads and submits transactions through its own API, so your browser never talks to Stellar RPC directly.</Callout>
       <p>See also: <A href="/docs/getting-started">Quick Start</A>.</p>

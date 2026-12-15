@@ -59,7 +59,7 @@ function Hero() {
           </Rise>
           <Rise delay={240}>
             <p className="mt-6 max-w-[48ch] text-[18px] leading-[1.45] text-ink/70 sm:text-[20px]">
-              <b className="font-medium text-ink">Coffer (Wallet)</b> is a confidential wallet: a personal wallet, an M-of-N Safe with co-signers, private swaps with an auto-quoting maker, and Earn on Morpho via Tidepool. Amounts stay hidden from everyone but you, your co-signers and anyone you choose to show with the auditor view.
+              <b className="font-medium text-ink">Coffer (Wallet)</b> is a confidential wallet: a personal wallet, an M-of-N Safe with co-signers, private swaps with an auto-quoting maker, and Earn on Morpho via NEAR Intents (via <a href="https://www.usetidepool.tech" target="_blank" rel="noreferrer" className="underline">Tidepool</a>, the testnet version of NEAR Intents). Amounts stay hidden from everyone but you, your co-signers and anyone you choose to show with the auditor view.
             </p>
           </Rise>
           <Rise delay={360}>

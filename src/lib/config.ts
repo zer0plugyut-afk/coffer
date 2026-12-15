@@ -47,7 +47,7 @@ export type TokenInfo = {
 type Deployed = { underlying: string; confidential: string; issuer?: string };
 const TEST = (deployment as unknown as { testTokens?: Record<string, Deployed> }).testTokens ?? {};
 const extra = (code: string, name: string): TokenInfo[] =>
-  TEST[code] ? [{ contract: TEST[code].confidential, symbol: `c${code}`, name: TEST[code].issuer ? `Confidential ${code}, backed by Tidepool ${code}` : `Confidential ${code}`, underlying: TEST[code].underlying, underlyingSymbol: code, decimals: DECIMALS, factory: CONTRACTS.factory, ...(TEST[code].issuer ? { issuer: TEST[code].issuer } : {}) }] : [];
+  TEST[code] ? [{ contract: TEST[code].confidential, symbol: `c${code}`, name: TEST[code].issuer ? `Confidential ${code}, backed by Tidepool (NEAR Intents testnet) ${code}` : `Confidential ${code}`, underlying: TEST[code].underlying, underlyingSymbol: code, decimals: DECIMALS, factory: CONTRACTS.factory, ...(TEST[code].issuer ? { issuer: TEST[code].issuer } : {}) }] : [];
 
 /** The five tokens Coffer supports: cXLM, cUSDC and cUSDT over Tidepool's Stellar Testnet USDC / USDT, and Coffer's test EURC and WBTC. */
 export const DEFAULT_TOKENS: TokenInfo[] = [
@@ -106,7 +106,7 @@ type EarnDeployment = {
 export const EARN = (deployment as unknown as { earn: EarnDeployment }).earn;
 export const EARN_TOKENS: TokenInfo[] = [
   // Earn uses Coffer's cUSDC itself (Tidepool USDC), so one balance covers the wallet and Earn.
-  DEFAULT_TOKENS.find((t) => t.contract === EARN.cUsdc) ?? { contract: EARN.cUsdc, symbol: "cUSDC", name: "Confidential USDC", underlying: EARN.usdcSac, underlyingSymbol: "USDC", decimals: DECIMALS, factory: CONTRACTS.factory, issuer: EARN.usdcIssuer },
+  DEFAULT_TOKENS.find((t) => t.contract === EARN.cUsdc) ?? { contract: EARN.cUsdc, symbol: "cUSDC", name: "Confidential USDC, backed by Tidepool (NEAR Intents testnet) USDC", underlying: EARN.usdcSac, underlyingSymbol: "USDC", decimals: DECIMALS, factory: CONTRACTS.factory, issuer: EARN.usdcIssuer },
   { contract: EARN.cEarn, symbol: "cEARN", name: "Earn shares", underlying: EARN.shareUnderlying, underlyingSymbol: "EARN", decimals: DECIMALS, factory: CONTRACTS.factory },
 ];
 export const SEPOLIA_EXPLORER = "https://sepolia.etherscan.io";
