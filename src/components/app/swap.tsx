@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type MouseEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DEFAULT_TOKENS, fmtAmount, parseAmount, tokenByContract, type TokenInfo } from "@/lib/config";
 import { friendlyError, type CofferWallet } from "@/lib/client/engine";
@@ -222,7 +222,12 @@ function NewRequest({ subject, makers, isMaker }: { subject: string; makers: str
                     <span className="truncate">Balance {fmtAmount(spendable)}</span>
                     <button type="button" onClick={() => setAmt(plain(spendable))} className="cursor-pointer rounded-full bg-pill-blue-bg px-2 py-0.5 text-[10.5px] font-bold tracking-[0.04em] text-pill-blue hover:brightness-95">MAX</button>
                   </span>
-                ) : <span className="text-[12px] font-medium normal-case tracking-normal">Unlock to see balance</span>}>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-[12px] font-medium normal-case tracking-normal">
+                    <Icon name="lock" size={12} /> Locked
+                    <UnlockEye token={a} />
+                  </span>
+                )}>
                 <input inputMode="decimal" autoComplete="off" placeholder="0" aria-label="Amount to sell" value={amt}
                   onChange={(e) => { const v = e.target.value.replace(",", "."); if (/^\d*\.?\d*$/.test(v)) { setAmt(v); setDone(false); } }}
                   className="w-full min-w-0 flex-1 bg-transparent p-0 text-[28px] tracking-[-0.04em] tabular-nums text-ink outline-none placeholder:text-ink/25 sm:text-[34px]" />
@@ -234,7 +239,12 @@ function NewRequest({ subject, makers, isMaker }: { subject: string; makers: str
                 <Icon name="flip" size={16} />
               </button>
               <SwapBox label="You receive" sub={fair ? `${usd(tb, fair)} at market` : usd(tb, null)}
-                right={views[b]?.spendable !== undefined ? <span className="text-[12px] font-semibold normal-case tracking-normal">Balance {fmtAmount(views[b]!.spendable)}</span> : null}>
+                right={views[b]?.spendable !== undefined ? <span className="text-[12px] font-semibold normal-case tracking-normal">Balance {fmtAmount(views[b]!.spendable)}</span> : (
+                  <span className="inline-flex items-center gap-1 text-[12px] font-medium normal-case tracking-normal">
+                    <Icon name="lock" size={12} /> Locked
+                    <UnlockEye token={b} />
+                  </span>
+                )}>
                 <input readOnly tabIndex={-1} placeholder="0" aria-label="Estimated amount to receive" value={fair ? plain(fair) : ""}
                   className="pointer-events-none w-full min-w-0 flex-1 bg-transparent p-0 text-[28px] tracking-[-0.04em] tabular-nums text-ink outline-none placeholder:text-ink/25 sm:text-[34px]" />
                 <SwapTokenButton token={tb} label="Token to receive" onClick={() => setView("get")} />
@@ -258,6 +268,23 @@ function NewRequest({ subject, makers, isMaker }: { subject: string; makers: str
         )}
       </div>
     </div>
+  );
+}
+
+/** Eye button that decrypts one locked private balance in place, using the same unlock as the wallet page. */
+function UnlockEye({ token }: { token: string }) {
+  const { signer, wallets, unlockToken } = useSession();
+  const [busy, setBusy] = useState(false);
+  const go = async (e: MouseEvent) => {
+    e.stopPropagation();
+    setBusy(true);
+    try { await unlockToken(token); } finally { setBusy(false); }
+  };
+  return (
+    <button type="button" onClick={(e) => void go(e)} disabled={busy || !signer} aria-label={busy ? "Unlocking balance" : "Unlock balance"} title="Unlock balance"
+      className="grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-full text-pill-blue transition-colors hover:bg-pill-blue-bg disabled:cursor-default">
+      {busy ? <span className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true" /> : <Icon name="eye" size={15} />}
+    </button>
   );
 }
 
@@ -321,18 +348,24 @@ function SwapTokenList({ side, selected, views, onBack, onPick }: { side: "sell"
           const v = views[t.contract]?.spendable;
           const on = t.contract === selected;
           return (
-            <button key={t.contract} type="button" role="option" aria-selected={on} onClick={() => onPick(t.contract)}
-              className={`flex w-full cursor-pointer items-center gap-3 rounded-[14px] px-2.5 py-2 text-left transition-colors ${on ? "bg-surface ring-1 ring-inset ring-ink/[0.07]" : "hover:bg-surface"}`}>
+            <div key={t.contract} className={`flex w-full items-center rounded-[14px] transition-colors ${on ? "bg-surface ring-1 ring-inset ring-ink/[0.07]" : "hover:bg-surface"}`}>
+            <button type="button" role="option" aria-selected={on} onClick={() => onPick(t.contract)}
+              className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-[14px] px-2.5 py-2 text-left">
               <TokenLogo symbol={t.symbol} size={36} />
               <span className="grid min-w-0 flex-1 leading-[1.2]">
                 <span className="text-[15px]">{t.symbol}</span>
                 <small className="truncate text-[11.5px] text-muted">{t.name}</small>
               </span>
-              <span className="shrink-0 text-right text-[12.5px] tabular-nums text-ink/80">
-                {v !== undefined ? fmtAmount(v) : <span className="inline-flex items-center gap-1 text-muted"><Icon name="lock" size={12} /> Locked</span>}
-              </span>
+              {v !== undefined && <span className="shrink-0 text-right text-[12.5px] tabular-nums text-ink/80">{fmtAmount(v)}</span>}
               {on && <Icon name="check" size={16} className="shrink-0" />}
             </button>
+            {v === undefined && (
+              <span className="inline-flex shrink-0 items-center gap-1 pr-2 text-[12.5px] text-muted">
+                <Icon name="lock" size={12} /> Locked
+                <UnlockEye token={t.contract} />
+              </span>
+            )}
+            </div>
           );
         })}
         {!list.length && <p className="px-3 py-6 text-center text-[13px] text-muted">No token matches “{q}”.</p>}
