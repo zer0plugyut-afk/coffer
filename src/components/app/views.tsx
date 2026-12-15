@@ -494,9 +494,9 @@ function AssetTable({ ws, subject }: { ws: Workspace; subject: string }) {
   const views = priv.views;
   const tx = useNewTx();
   // Fixed column grid shared by every row: token | chart | USD value | Spendable | Pending | menu.
-  // Mobile: chart hidden; token + value on top, balances + menu below.
+  // Narrow: chart hidden; token + value on top, Spendable / Pending below. Wide (card ≥ 880px): one slim line.
   const Row = ({ sym, name, token, units, hidden, spendable, pending, spendLabel = "Spendable", menu }: { sym: string; name: string; token?: TokenInfo; units?: bigint | null; hidden?: boolean; spendable: ReactNode; pending?: ReactNode; spendLabel?: string; menu?: ReactNode }) => (
-    <div className="grid min-h-16 grid-cols-[minmax(0,1fr)_auto_32px] items-center gap-x-3 gap-y-2 border-t border-ink/[0.06] px-4 py-3 first:border-t-0 sm:grid-cols-[minmax(0,1.3fr)_64px_minmax(0,128px)_minmax(0,150px)_minmax(0,120px)_32px] sm:gap-x-4 sm:px-5 lg:gap-x-6">
+    <div className="grid min-h-16 grid-cols-[minmax(0,1fr)_auto_32px] items-center gap-x-3 gap-y-2 border-t border-ink/[0.06] px-4 py-3 first:border-t-0 @min-[880px]:grid-cols-[minmax(0,1.2fr)_64px_136px_236px_176px_32px] @min-[880px]:gap-x-5 @min-[880px]:px-5">
       <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-3">
         <TokenLogo symbol={sym} size={36} />
         <div className="min-w-0">
@@ -504,21 +504,21 @@ function AssetTable({ ws, subject }: { ws: Workspace; subject: string }) {
           <div className="truncate text-[12px] text-muted">{name}</div>
         </div>
       </div>
-      <div className="hidden sm:col-start-2 sm:row-start-1 sm:flex sm:items-center sm:justify-center">{token && <PriceChart token={token} />}</div>
-      <div className="col-start-2 row-start-1 min-w-0 justify-self-end text-right sm:col-start-3 sm:w-full">{token && <PriceCell token={token} units={units ?? null} hidden={hidden} />}</div>
-      <div className="col-span-2 col-start-1 row-start-2 flex min-w-0 flex-wrap items-start gap-x-6 gap-y-1 sm:contents">
-        <div className="min-w-0 sm:col-start-4 sm:row-start-1">
+      <div className="hidden @min-[880px]:col-start-2 @min-[880px]:row-start-1 @min-[880px]:flex @min-[880px]:items-center @min-[880px]:justify-center">{token && <PriceChart token={token} />}</div>
+      <div className="col-start-2 row-start-1 min-w-0 justify-self-end text-right @min-[880px]:col-start-3 @min-[880px]:w-full">{token && <PriceCell token={token} units={units ?? null} hidden={hidden} />}</div>
+      <div className="col-span-2 col-start-1 row-start-2 flex min-w-0 flex-wrap items-start gap-x-6 gap-y-1 @min-[880px]:contents">
+        <div className="min-w-0 @min-[880px]:col-start-4 @min-[880px]:row-start-1">
           <div className="text-[12px] text-muted">{spendLabel}</div>
           <div className="flex min-w-0 flex-wrap items-center gap-2">{spendable}</div>
         </div>
         {pending !== undefined && (
-          <div className="min-w-0 sm:col-start-5 sm:row-start-1">
+          <div className="min-w-0 @min-[880px]:col-start-5 @min-[880px]:row-start-1">
             <div className="text-[12px] text-muted">Pending</div>
             <div className="flex min-w-0 flex-wrap items-center gap-2">{pending}</div>
           </div>
         )}
       </div>
-      <div className="col-start-3 row-start-2 flex justify-end sm:col-start-6 sm:row-start-1">{menu}</div>
+      <div className="col-start-3 row-start-2 flex justify-end @min-[880px]:col-start-6 @min-[880px]:row-start-1">{menu}</div>
     </div>
   );
   const dash = <span className="text-[15px] text-muted">—</span>;
@@ -530,7 +530,7 @@ function AssetTable({ ws, subject }: { ws: Workspace; subject: string }) {
     return (
       <>
         {tx.modal}
-        <Card className="overflow-hidden">
+        <Card className="@container overflow-hidden">
           {DEFAULT_TOKENS.map((t) => {
             const u = t.underlyingSymbol;
             const b = bals.find((x) => x.code === u && !x.issuer);
@@ -551,7 +551,7 @@ function AssetTable({ ws, subject }: { ws: Workspace; subject: string }) {
   return (
     <>
       {tx.modal}
-      <Card className="overflow-hidden">
+      <Card className="@container overflow-hidden">
         {DEFAULT_TOKENS.map((t) => {
           const pv = views?.[t.contract];
           const registered = acct.data?.confidential.find((c) => c.token === t.contract)?.registered;
