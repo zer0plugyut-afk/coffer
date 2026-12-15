@@ -1,0 +1,93 @@
+import deployment from "./deployment.json";
+
+/** Stellar Testnet deployment Coffer runs on (OpenZeppelin stellar-confidential v0.8.0). Written by scripts/setup-testnet.mjs. */
+export const NETWORK = {
+  name: "Testnet",
+  passphrase: "Test SDF Network ; September 2015",
+  explorer: "https://stellar.expert/explorer/testnet",
+} as const;
+
+export const CONTRACTS = {
+  /** cXLM: a vanilla confidential token over native XLM, deployed through the OpenZeppelin factory. */
+  token: deployment.token,
+  /** Shared OpenZeppelin verifier registry (circuit verification keys). */
+  verifier: deployment.verifier,
+  /** Coffer's auditor registry (OpenZeppelin ConfidentialAuditor). Id 0 is Coffer's Testnet auditor; each Safe gets its own id. */
+  auditor: deployment.auditor,
+  factory: deployment.factory,
+  xlmSac: deployment.xlmSac,
+} as const;
+
+/** Uploaded wasm every Coffer Safe is deployed from (contracts/coffer-safe). */
+export const SAFE_WASM_HASH = deployment.safeWasmHash;
+/** The account that manages Coffer's auditor registry. */
+export const OPERATOR = deployment.operator;
+
+/** Ledger the default token was deployed at (first-sync start point; the RPC clamps to its window). */
+export const DEPLOYED_LEDGER: number = deployment.deployedAtLedger;
+/** Personal wallets register under Coffer's Testnet auditor, id 0. */
+export const AUDITOR_ID = 0;
+export const DECIMALS = 7;
+
+export type TokenInfo = {
+  contract: string;
+  symbol: string;
+  name: string;
+  underlying: string;
+  underlyingSymbol: string;
+  decimals: number;
+  factory: string;
+  live?: boolean;
+};
+
+type Deployed = { underlying: string; confidential: string };
+const TEST = (deployment as unknown as { testTokens?: Record<string, Deployed> }).testTokens ?? {};
+const extra = (code: string, name: string): TokenInfo[] =>
+  TEST[code] ? [{ contract: TEST[code].confidential, symbol: `c${code}`, name: `Confidential ${code}`, underlying: TEST[code].underlying, underlyingSymbol: code, decimals: DECIMALS, factory: CONTRACTS.factory }] : [];
+
+/** The five tokens Coffer supports: cXLM plus the four Testnet test tokens. */
+export const DEFAULT_TOKENS: TokenInfo[] = [
+  { contract: CONTRACTS.token, symbol: "cXLM", name: "Confidential XLM", underlying: CONTRACTS.xlmSac, underlyingSymbol: "XLM", decimals: DECIMALS, factory: CONTRACTS.factory },
+  ...extra("USDC", "USD Coin"),
+  ...extra("EURC", "Euro Coin"),
+  ...extra("WBTC", "Wrapped Bitcoin"),
+  ...extra("USDT", "Tether USD"),
+];
+
+/** Token lookup helpers (work in the browser and on the server). */
+export const tokenByContract = (c: string | null | undefined) => DEFAULT_TOKENS.find((t) => t.contract === c) ?? DEFAULT_TOKENS[0]!;
+export const tokenByUnderlying = (u: string | null | undefined) => DEFAULT_TOKENS.find((t) => t.underlying === u);
+export const isCofferToken = (c: string) => DEFAULT_TOKENS.some((t) => t.contract === c);
+export const isUnderlying = (c: string) => DEFAULT_TOKENS.some((t) => t.underlying === c);
+/** Logo file for a public or confidential symbol ("USDC" or "cUSDC"). */
+export const tokenLogo = (symbol: string) => `/tokens/${symbol.replace(/^c(?=[A-Z])/, "").toLowerCase()}.svg`;
+export const isConfidentialSymbol = (symbol: string) => /^c[A-Z]/.test(symbol);
+
+export const short = (a: string, n = 4) => (a && a.length > n * 2 + 1 ? `${a.slice(0, n)}…${a.slice(-n)}` : a);
+export const isG = (a: string) => /^G[A-Z2-7]{55}$/.test(a);
+export const isC = (a: string) => /^C[A-Z2-7]{55}$/.test(a);
+
+/** Stroops (bigint, 7 decimals) → "1,234.5678" */
+export function fmtAmount(v: bigint | string | number, decimals = DECIMALS, max = 4): string {
+  const n = typeof v === "bigint" ? v : BigInt(v);
+  const neg = n < 0n;
+  const abs = neg ? -n : n;
+  const base = 10n ** BigInt(decimals);
+  const whole = abs / base;
+  let frac = (abs % base).toString().padStart(decimals, "0").slice(0, max).replace(/0+$/, "");
+  if (frac.length < 2) frac = frac.padEnd(2, "0");
+  return `${neg ? "-" : ""}${whole.toLocaleString("en-US")}.${frac}`;
+}
+
+/** "1.5" → 15000000n (7 decimals). Returns null if not a valid positive amount. */
+export function parseAmount(s: string, decimals = DECIMALS): bigint | null {
+  const t = s.trim();
+  if (!/^\d*(\.\d*)?$/.test(t) || t === "" || t === ".") return null;
+  const [w, f = ""] = t.split(".");
+  if (f.length > decimals) return null;
+  const v = BigInt(w || "0") * 10n ** BigInt(decimals) + BigInt((f + "0".repeat(decimals)).slice(0, decimals) || "0");
+  return v > 0n ? v : null;
+}
+
+export const txUrl = (h: string) => `${NETWORK.explorer}/tx/${h}`;
+export const accountUrl = (a: string) => `${NETWORK.explorer}/${a.startsWith("C") ? "contract" : "account"}/${a}`;
