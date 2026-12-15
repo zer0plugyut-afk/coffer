@@ -1,6 +1,6 @@
 import { WorkspacePage } from "@/components/app/workspace-page";
 
-export const metadata = { title: "Personal wallet · Coffer" };
+export const metadata = { title: "Personal wallet · Coffer (Wallet)" };
 
 export default async function WalletPage({ params }: { params: Promise<{ tab?: string[] }> }) {
   const { tab } = await params;

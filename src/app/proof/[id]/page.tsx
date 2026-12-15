@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ProofReceipt } from "@/components/app/proof-receipt";
 
 export const metadata: Metadata = {
-  title: "Payment proof · Coffer",
+  title: "Payment proof · Coffer (Wallet)",
   description: "A private payment on Stellar Testnet, checked automatically.",
   robots: { index: false, follow: false },
 };

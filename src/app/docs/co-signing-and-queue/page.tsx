@@ -1,6 +1,6 @@
 import { A, B, Callout, DocPage, H2, Steps, Table, UL } from "@/components/docs/doc-page";
 
-export const metadata = { title: "Proposing, Co-Signing & Executing · Coffer Docs", description: "Propose a Safe transaction, review amounts, approve or reject, and execute once enough co-signers agree." };
+export const metadata = { title: "Proposing, Co-Signing & Executing · Coffer (Wallet) Docs", description: "Propose a Safe transaction, review amounts, approve or reject, and execute once enough co-signers agree." };
 
 export default function Page() {
   return (

@@ -1,6 +1,6 @@
 import { A, B, Callout, DocPage, H2, Steps, Table, UL } from "@/components/docs/doc-page";
 
-export const metadata = { title: "Auditor View · Coffer Docs", description: "Share a read-only viewing link so someone can see a Personal Wallet's or Safe's private balances and history without being able to move funds." };
+export const metadata = { title: "Auditor View · Coffer (Wallet) Docs", description: "Share a read-only viewing link so someone can see a Personal Wallet's or Safe's private balances and history without being able to move funds." };
 
 export default function Page() {
   return (

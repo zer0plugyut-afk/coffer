@@ -1,7 +1,7 @@
 import { A, B, Callout, Code, DocPage, H2, H3, Table, UL } from "@/components/docs/doc-page";
 import { SupportedTokens } from "@/components/docs/token-list";
 
-export const metadata = { title: "Personal Confidential Wallet · Coffer Docs", description: "Shield, merge, send privately, unshield, and switch between private and public views." };
+export const metadata = { title: "Personal Confidential Wallet · Coffer (Wallet) Docs", description: "Shield, merge, send privately, unshield, and switch between private and public views." };
 
 export default function Page() {
   return (

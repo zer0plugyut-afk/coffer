@@ -1,13 +1,13 @@
 import { A, B, Callout, Cards, Code, DocPage, H2, Table, UL } from "@/components/docs/doc-page";
 import { SupportedTokens } from "@/components/docs/token-list";
 
-export const metadata = { title: "Docs · Coffer", description: "What Coffer is, how personal wallets and Confidential Safes fit together, and what stays hidden on Stellar." };
+export const metadata = { title: "Docs · Coffer (Wallet)", description: "Coffer (Wallet): a confidential wallet on Stellar Testnet. Personal wallet, M-of-N Safe with co-signers, private RFQ swaps with an auto-quoting maker, Earn on Morpho via Tidepool, and auditor view with selective disclosure. Amounts stay encrypted." };
 
 export default function DocsOverview() {
   return (
     <DocPage slug="">
       <p>
-        Coffer is a wallet for <B>confidential tokens</B> on Stellar Testnet. It keeps balances and payment amounts private, while the Stellar network still checks every payment with a zero-knowledge proof. You can use it on your own, as a <B>personal confidential wallet</B>, or together with others, as a <B>Confidential Safe</B> where a set number of co-signers must approve before anything moves.
+        <B>Coffer (Wallet)</B> is a confidential wallet for Stellar Testnet. It has five parts: a <B>confidential personal wallet</B>; a <B>Confidential Safe</B> (M-of-N, with co-signers); <B>private RFQ swaps</B> with an auto-quoting market maker; <B>Earn on Morpho</B>, where private USDC deposits go into a Morpho vault on Ethereum Sepolia through Tidepool; and an <B>auditor view</B> with selective disclosure. Balances, payment amounts, swap amounts and Earn positions stay private, while the Stellar network still checks every private action with a zero-knowledge proof.
       </p>
 
       <H2>Supported tokens</H2>
@@ -16,7 +16,7 @@ export default function DocsOverview() {
       </p>
       <SupportedTokens />
       <p>
-        Each token keeps its own private balance. Shielding USDC gives you cUSDC, and shielding XLM gives you cXLM. You pick the token when you shield, unshield, merge, send privately or send publicly. The Testnet faucet in <B>Add funds</B> and on the Assets page gives you test XLM from Friendbot and test USDC, EURC, WBTC and USDT from Coffer.
+        Each token keeps its own private balance. Shielding USDC gives you cUSDC, and shielding XLM gives you cXLM. You pick the token when you shield, unshield, merge, send privately or send publicly. The Testnet faucet in <B>Add funds</B> and on the Assets page gives you test XLM from Friendbot, Tidepool&apos;s Testnet USDC and USDT (which back cUSDC and cUSDT), and Coffer&apos;s test EURC and WBTC.
       </p>
 
       <H2>Two ways to hold private funds</H2>

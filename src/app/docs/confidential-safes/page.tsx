@@ -1,6 +1,6 @@
 import { A, B, Callout, DocPage, H2, Steps, Table, UL } from "@/components/docs/doc-page";
 
-export const metadata = { title: "Creating a Confidential Safe · Coffer Docs", description: "How M-of-N Safes work, picking co-signers and the threshold, and the Safe's own auditor." };
+export const metadata = { title: "Creating a Confidential Safe · Coffer (Wallet) Docs", description: "How M-of-N Safes work, picking co-signers and the threshold, and the Safe's own auditor." };
 
 export default function Page() {
   return (

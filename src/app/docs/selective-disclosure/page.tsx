@@ -1,6 +1,6 @@
 import { A, B, Callout, DocPage, H2, Steps, Table, UL } from "@/components/docs/doc-page";
 
-export const metadata = { title: "Selective Disclosure Proofs · Coffer Docs", description: "Share a one-click link that proves the amount of one private payment, checked automatically against Stellar Testnet." };
+export const metadata = { title: "Selective Disclosure Proofs · Coffer (Wallet) Docs", description: "Share a one-click link that proves the amount of one private payment, checked automatically against Stellar Testnet." };
 
 export default function Page() {
   return (

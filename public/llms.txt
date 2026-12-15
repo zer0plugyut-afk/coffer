@@ -1,0 +1,22 @@
+# Coffer (Wallet)
+
+> Coffer (Wallet): a confidential wallet on Stellar Testnet. Personal wallet, M-of-N Safe with co-signers, private RFQ swaps with an auto-quoting maker, Earn on Morpho via Tidepool, and auditor view with selective disclosure. Amounts stay encrypted.
+
+Coffer (Wallet) is a confidential wallet for Stellar Testnet. It has five parts: a confidential personal wallet; a confidential M-of-N Safe with co-signers; private RFQ swaps with an auto-quoting market maker; Earn on Morpho, where private USDC deposits go into a Morpho vault on Ethereum Sepolia through Tidepool; and an auditor view with selective disclosure. Balances, payment amounts, swap amounts and Earn positions stay encrypted; the Stellar network checks every private action with a zero-knowledge proof made in the browser. Stellar Testnet only; all tokens are test tokens with no value.
+
+Tokens: cXLM, cUSDC (backed by Tidepool USDC), cUSDT (backed by Tidepool USDT), cEURC, cWBTC.
+
+## Docs
+
+- [Overview](https://coffer-production-3f30a51f.up.railway.app/docs)
+- [Personal wallet](https://coffer-production-3f30a51f.up.railway.app/docs/personal-wallet)
+- [Confidential Safes](https://coffer-production-3f30a51f.up.railway.app/docs/confidential-safes)
+- [Swap](https://coffer-production-3f30a51f.up.railway.app/docs/swap)
+- [Earn](https://coffer-production-3f30a51f.up.railway.app/docs/earn)
+- [Auditor view](https://coffer-production-3f30a51f.up.railway.app/docs/auditor-view)
+- [Selective disclosure](https://coffer-production-3f30a51f.up.railway.app/docs/selective-disclosure)
+- [Testnet contracts](https://coffer-production-3f30a51f.up.railway.app/docs/testnet-contracts)
+
+## App
+
+- [Live app](https://coffer-production-3f30a51f.up.railway.app/app)

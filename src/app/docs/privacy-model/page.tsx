@@ -1,6 +1,6 @@
 import { A, B, Callout, DocPage, H2, Table, UL } from "@/components/docs/doc-page";
 
-export const metadata = { title: "How Privacy Works · Coffer Docs", description: "Commitments, in-browser proofs, pending balances and Coffer's event indexer." };
+export const metadata = { title: "How Privacy Works · Coffer (Wallet) Docs", description: "Commitments, in-browser proofs, pending balances and Coffer's event indexer." };
 
 export default function Page() {
   return (
