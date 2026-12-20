@@ -1,12 +1,17 @@
-/** Coffer mark: a strongbox with a lid seam and an amber clasp. Body follows the theme, clasp stays amber. */
+/** Coffer mark: the light-mode 3D Coffer vault icon (same as the favicon, DoraHacks and X profile). */
 export function CofferMark({ size = 32, className = "" }: { size?: number; className?: string }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden="true" className={className}>
-      <rect x="6" y="14" width="52" height="38" rx="11" stroke="currentColor" strokeWidth="5" />
-      <path d="M6 30h52" stroke="currentColor" strokeWidth="5" />
-      <rect x="23" y="22" width="18" height="17" rx="6" fill="var(--color-tail)" />
-      <rect x="30" y="28" width="4" height="6.5" rx="2" fill="#0b0c0f" />
-    </svg>
+    <img
+      src="/coffer-icon.png"
+      alt=""
+      aria-hidden="true"
+      width={size}
+      height={size}
+      draggable={false}
+      decoding="async"
+      className={`inline-block shrink-0 object-contain ${className}`}
+      style={{ width: size, height: size }}
+    />
   );
 }
 
