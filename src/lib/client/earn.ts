@@ -6,7 +6,7 @@
  */
 import { Asset, BASE_FEE, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import { EARN, NETWORK } from "@/lib/config";
-import { earnMessage, earnMessagePayload, type EarnKind, type EarnRequest, type EarnResponse } from "@/lib/earn-core";
+import { earnMessage, earnMessagePayload, type EarnKind, type EarnRequest, type EarnResponse, type EarnVenue } from "@/lib/earn-core";
 import { openSealed, sealAmount, type Sealed } from "@/lib/swap-core";
 import { chainClient, type CofferWallet } from "./engine";
 import type { CofferSigner } from "./signers";
@@ -19,7 +19,7 @@ export async function fetchEarn(address: string | null): Promise<EarnResponse> {
   return (await r.json()) as EarnResponse;
 }
 
-/** Add a Tidepool Testnet asset (USDC or USDT) to the account (a Stellar trustline), so it can hold it. */
+/** Add a classic Stellar Testnet asset (USDC or USDT) to the account (a Stellar trustline), so it can hold it. */
 export async function addTrustline(signer: CofferSigner, code: string, issuer: string): Promise<string> {
   const source = await chainClient().server.getAccount(signer.publicKey);
   const tx = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: NETWORK.passphrase })
@@ -39,16 +39,24 @@ export async function claimEarnFaucet(address: string): Promise<string> {
   return j.hash;
 }
 
-/** Deposit (private USDC) or withdraw (private cEARN shares): a private send to the batcher, then a signed request. */
-export async function submitEarn(signer: CofferSigner, wallet: CofferWallet, kind: EarnKind, amount: bigint, onPhase?: (p: string) => void): Promise<EarnRequest> {
+/** Deposit (private cXLM) or withdraw (private cEARN shares) for Blend or DeFindex. */
+export async function submitEarn(
+  signer: CofferSigner,
+  wallet: CofferWallet,
+  kind: EarnKind,
+  amount: bigint,
+  venue: EarnVenue,
+  onPhase?: (p: string) => void,
+): Promise<EarnRequest> {
   onPhase?.("Making the private payment…");
   const txHash = await wallet.sendPrivately(EARN.batcher, amount);
   onPhase?.("Signing the request…");
   const ts = Date.now();
-  const sig = hexOf(await signer.signMessage(earnMessage(kind, txHash, ts), earnMessagePayload(kind, txHash, ts)));
+  const sig = hexOf(await signer.signMessage(earnMessage(kind, txHash, ts, venue), earnMessagePayload(kind, txHash, ts, venue)));
   const r = await fetch("/api/earn", {
-    method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ kind, user: signer.publicKey, txHash, seal: sealAmount(wallet.account.keys.PVK, amount), ts, sig }),
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ venue, kind, user: signer.publicKey, txHash, seal: sealAmount(wallet.account.keys.PVK, amount), ts, sig }),
   });
   const j = (await r.json()) as EarnRequest & { error?: string };
   if (!r.ok) throw new Error(j.error ?? "Earn didn't accept the request");

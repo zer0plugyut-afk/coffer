@@ -4,13 +4,13 @@ import { EarnError, earnOverview, submitEarn, type SubmitEarn } from "@/lib/serv
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Vault stats and history, recent batch totals, and an account's own Earn requests (amounts stay sealed). */
+/** Live Blend & DeFindex venue stats, DefiLlama history, recent batch totals, and an account's own Earn requests. */
 export async function GET(req: Request) {
   const address = new URL(req.url).searchParams.get("address");
-  return Response.json(earnOverview(address && isG(address) ? address : null));
+  return Response.json(await earnOverview(address && isG(address) ? address : null));
 }
 
-/** Register a private transfer to the Earn batcher as a deposit or a withdrawal. */
+/** Register a private transfer to the Earn batcher as a deposit or a withdrawal for Blend or DeFindex. */
 export async function POST(req: Request) {
   try {
     return Response.json(submitEarn((await req.json()) as SubmitEarn));

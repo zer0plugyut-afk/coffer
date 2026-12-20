@@ -7,7 +7,7 @@ const plex = IBM_Plex_Mono({ variable: "--font-plex-mono", subsets: ["latin"], w
 // Applies the saved theme before paint so dark mode doesn't flash.
 const THEME = `try{if(localStorage.getItem("coffer:theme")==="dark")document.documentElement.classList.add("dark")}catch(e){}`;
 
-const DESCRIPTION = "Coffer (Wallet): a confidential wallet on Stellar Testnet. Personal wallet, M-of-N Safe with co-signers, private RFQ swaps with an auto-quoting maker, Earn on Morpho via NEAR Intents (Tidepool testnet), and auditor view with selective disclosure. Amounts stay encrypted.";
+const DESCRIPTION = "Coffer (Wallet): a confidential wallet on Stellar Testnet. Personal wallet, M-of-N Safe with co-signers, private RFQ swaps with an auto-quoting maker, native Stellar Earn on Blend and DeFindex, and auditor view with selective disclosure. Amounts stay encrypted.";
 
 export const metadata: Metadata = {
   title: "Coffer (Wallet): a confidential wallet on Stellar",

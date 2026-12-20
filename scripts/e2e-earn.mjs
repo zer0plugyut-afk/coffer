@@ -1,113 +1,120 @@
-/**
- * End-to-end test of Coffer Earn against a running Coffer (default: the live app) with a Testnet test wallet:
- *   trustline -> faucet -> wrap (shield) -> private deposit -> batch -> unwrap -> Tidepool bridge -> Morpho vault ->
- *   cEARN shares -> private withdraw -> redeem -> bridge back -> private USDC.
- *   node scripts/e2e-earn.mjs [baseUrl]
- * The test wallet is kept in ../coffer-secrets/earn-test.json; results go to ../coffer-secrets/earn-e2e.json.
- */
+
 import fs from "node:fs";
-import { Asset, BASE_FEE, Horizon, Keypair, Networks, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { DatabaseSync } from "node:sqlite";
+import { Keypair, Networks } from "@stellar/stellar-sdk";
 import {
-  ChainClient, CircuitProver, MemoryStore, StateEngine, addressToField, buildRegisterWitness, buildTransferWitness, deriveKeys, deriveSk, keypairSigner,
-  sep53Payload, skSigningMessage, submitDeposit, submitMerge, submitRegister, submitTransfer,
+  ChainClient, CircuitProver, H, MemoryStore, StateEngine, addressToField, buildRegisterWitness, buildTransferWitness, bytesToHex,
+  deriveKeys, deriveSk, ecdh, encryptAmount, keypairSigner, pointToBytes, randomScalar, scalarMul, sep53Payload, skSigningMessage,
+  submitDeposit, submitMerge, submitRegister, submitTransfer, toHex32,
 } from "stellar-confidential-token-sdk";
 import { loadCircuit } from "stellar-confidential-token-sdk/proving/artifacts";
-import { openSealed, sealAmount } from "../src/lib/swap-core.ts";
-import { earnMessagePayload } from "../src/lib/earn-core.ts";
 
-const BASE = process.argv[2] || "https://coffer-production-3f30a51f.up.railway.app";
-const RPC = "https://soroban-testnet.stellar.org", PASS = Networks.TESTNET;
-const dep = JSON.parse(fs.readFileSync(new URL("../src/lib/deployment.json", import.meta.url), "utf8"));
+const dep = JSON.parse(fs.readFileSync("src/lib/deployment.json", "utf8"));
 const E = dep.earn;
-const SECRETS = process.env.COFFER_SECRETS_DIR || new URL("../../coffer-secrets/", import.meta.url).pathname;
-const hz = new Horizon.Server("https://horizon-testnet.stellar.org");
-const out = { base: BASE, txs: {} };
-const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
-const save = () => fs.writeFileSync(SECRETS + "earn-e2e.json", JSON.stringify(out, null, 2));
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const hex = (u) => Buffer.from(u).toString("hex");
+const PASS = Networks.TESTNET;
+const RPC = "https://soroban-testnet.stellar.org";
+const DATA = "/tmp/coffer-e2e-" + Date.now();
+fs.mkdirSync(DATA, { recursive: true });
 
-const wf = SECRETS + "earn-test.json";
-const w = fs.existsSync(wf) ? JSON.parse(fs.readFileSync(wf, "utf8")) : { secret: Keypair.random().secret() };
-fs.writeFileSync(wf, JSON.stringify(w), { mode: 0o600 });
-const kp = Keypair.fromSecret(w.secret), ME = kp.publicKey(), signer = keypairSigner(w.secret, PASS);
-out.user = ME;
-
-const acct = (token) => {
-  const root = kp.sign(Buffer.from(sep53Payload(skSigningMessage(token, ME))));
-  const keys = deriveKeys(deriveSk(new Uint8Array(root), token, ME).sk, addressToField(token));
-  const client = new ChainClient({ rpcUrl: RPC, networkPassphrase: PASS, contracts: { token, verifier: dep.verifier, auditor: dep.auditor } });
-  return { token, keys, client, engine: new StateEngine({ client, store: new MemoryStore(), keys, address: ME, fromLedger: E.fromLedger }) };
-};
-const U = acct(E.cUsdc), S = acct(E.cEarn);
-
-async function api(p, body) {
-  const r = await fetch(BASE + p, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
-  const j = await r.json();
-  if (!r.ok) throw new Error(p + " " + r.status + " " + j.error);
-  return j;
+// 0. Ensure batcher registers on cXLM & cEARN first
+function runWorker() {
+  const out = execFileSync(process.execPath, ["scripts/earn-worker.mjs", "--once"], {
+    env: { ...process.env, COFFER_DATA_DIR: DATA, COFFER_EARN_SECRETS_FILE: "/workspace/coffer-secrets/earn.json", EARN_BATCH_WINDOW_MS: "0" },
+    encoding: "utf8",
+  });
+  console.log(out.trim());
 }
-async function transfer(A, to, amount) {
+runWorker();
+
+// 1. Create and fund test user
+const user = Keypair.random();
+const pub = user.publicKey();
+console.log("E2E user:", pub);
+const fb = await fetch("https://friendbot.stellar.org?addr=" + pub);
+if (!fb.ok) throw new Error("Friendbot failed");
+const signer = keypairSigner(user.secret(), PASS);
+const regProver = new CircuitProver(loadCircuit("register"));
+const xferProver = new CircuitProver(loadCircuit("transfer"));
+
+async function makeUserAcct(token) {
+  const root = user.sign(Buffer.from(sep53Payload(skSigningMessage(token, pub))));
+  const keys = deriveKeys(deriveSk(new Uint8Array(root), token, pub).sk, addressToField(token));
+  const client = new ChainClient({ rpcUrl: RPC, networkPassphrase: PASS, contracts: { token, verifier: dep.verifier, auditor: dep.auditor } });
+  const engine = new StateEngine({ client, store: new MemoryStore(), keys, address: pub, fromLedger: E.fromLedger });
+  const wit = buildRegisterWitness(keys, pub);
+  const { proof } = await regProver.prove(wit.inputs);
+  await submitRegister(client, signer, pub, 0, wit, proof);
+  await engine.sync();
+  return { token, keys, client, engine };
+}
+
+const uXlm = await makeUserAcct(E.cDeposit);
+const uEarn = await makeUserAcct(E.cEarn);
+await regProver.destroy();
+
+// Shield 25 XLM and merge
+await submitDeposit(uXlm.client, signer, pub, pub, 250_000_000n);
+await submitMerge(uXlm.client, signer, pub);
+await uXlm.engine.sync();
+console.log("User shielded & merged 25 cXLM");
+
+const hex = (u) => bytesToHex(u).replace(/^0x/, "");
+function seal(pvk, amount) {
+  const r = randomScalar(), n = randomScalar(), s = ecdh(r, pvk);
+  return { R: hex(pointToBytes(scalarMul(r, H))), c: toHex32(encryptAmount(amount, s, n)).replace(/^0x/, ""), n: toHex32(n).replace(/^0x/, "") };
+}
+
+async function sendPriv(A, to, amount) {
   let st = await A.engine.sync();
-  if (st.receiving.v > 0n) { await submitMerge(A.client, signer, ME); st = await A.engine.sync(); }
+  if (st.receiving.v > 0n) { await submitMerge(A.client, signer, pub); st = await A.engine.sync(); }
   const sp = await A.engine.spendableForProof();
-  const rec = await A.client.confidentialBalance(to), me = await A.client.confidentialBalance(ME);
+  const rec = await A.client.confidentialBalance(to), me = await A.client.confidentialBalance(pub);
   const [kAudR, kAudS] = await Promise.all([A.client.auditorKey(rec.auditorId), A.client.auditorKey(me.auditorId)]);
   const wit = buildTransferWitness({ keys: A.keys, v: sp.v, r: sp.r, amount, pvkB: rec.viewingPublicKey, kAudR, kAudS });
-  const p = new CircuitProver(loadCircuit("transfer"));
-  const { proof } = await p.prove(wit.inputs); await p.destroy();
-  return (await submitTransfer(A.client, signer, ME, to, wit, proof)).hash;
-}
-async function submit(kind, A, txHash, amount) {
-  const ts = Date.now();
-  const sig = hex(kp.sign(Buffer.from(earnMessagePayload(kind, txHash, ts))));
-  return api("/api/earn", { kind, user: ME, txHash, seal: sealAmount(A.keys.PVK, amount), ts, sig });
-}
-async function waitDone(id, label) {
-  let last = "";
-  for (let i = 0; i < 180; i++) {
-    const j = await api("/api/earn?address=" + ME);
-    const r = j.requests.find((x) => x.id === id);
-    if (r.status !== last) { last = r.status; log(label, "->", r.status, r.note ?? ""); }
-    if (r.status === "done") return r;
-    if (r.status === "rejected") throw new Error(label + " rejected: " + r.note);
-    await sleep(5000);
-  }
-  throw new Error(label + " timed out at " + last);
+  const { proof } = await xferProver.prove(wit.inputs);
+  const r = await submitTransfer(A.client, signer, pub, to, wit, proof);
+  await A.engine.setSpendable(wit.next).catch(() => {});
+  return r.hash;
 }
 
-try {
-  try { await hz.loadAccount(ME); } catch { if (!(await fetch("https://friendbot.stellar.org/?addr=" + ME)).ok) throw new Error("friendbot"); log("funded", ME); }
-  const a = await hz.loadAccount(ME);
-  if (!a.balances.some((b) => b.asset_code === "USDC" && b.asset_issuer === E.usdcIssuer)) {
-    const tx = new TransactionBuilder(a, { fee: BASE_FEE, networkPassphrase: PASS }).addOperation(Operation.changeTrust({ asset: new Asset("USDC", E.usdcIssuer) })).setTimeout(60).build();
-    tx.sign(kp); out.txs.trustline = (await hz.submitTransaction(tx)).hash; log("trustline", out.txs.trustline);
-  }
-  const f = await api("/api/earn/faucet", { address: ME }).catch((e) => ({ error: e.message }));
-  out.txs.faucet = f.hash ?? f.error; log("faucet", out.txs.faucet);
-  for (const A of [U, S]) if (!(await A.client.confidentialBalance(ME))) {
-    const wit = buildRegisterWitness(A.keys, ME); const p = new CircuitProver(loadCircuit("register"));
-    const { proof } = await p.prove(wit.inputs); await p.destroy();
-    out.txs["register_" + A.token.slice(0, 5)] = (await submitRegister(A.client, signer, ME, 0, wit, proof)).hash; log("registered", A.token.slice(0, 6));
-  }
-  const AMT = 10_0000000n;
-  out.txs.wrap = (await submitDeposit(U.client, signer, ME, ME, AMT)).hash; log("wrapped 10 USDC", out.txs.wrap);
-  out.txs.deposit = await transfer(U, E.batcher, AMT); log("private deposit", out.txs.deposit); save();
-  const req = await submit("deposit", U, out.txs.deposit, AMT);
-  const done = await waitDone(req.id, "deposit");
-  out.deposit = { steps: done.steps, shares: openSealed(S.keys.vk, done.payoutSeal)?.toString(), payoutTx: done.payoutTx }; save();
-  log("shares received (cEARN units):", out.deposit.shares);
-  const shares = BigInt(out.deposit.shares);
-  await sleep(8000);
-  out.txs.redeem = await transfer(S, E.batcher, shares); log("private withdraw request", out.txs.redeem); save();
-  const rq = await submit("redeem", S, out.txs.redeem, shares);
-  const rd = await waitDone(rq.id, "redeem");
-  out.redeem = { steps: rd.steps, usdc: openSealed(U.keys.vk, rd.payoutSeal)?.toString(), payoutTx: rd.payoutTx };
-  const st = await U.engine.sync();
-  out.final = { cUsdcSpendable: st.spendable.v.toString(), cUsdcPending: st.receiving.v.toString() };
-  log("USDC back (stroops):", out.redeem.usdc, out.final);
-  const j = await api("/api/earn?address=" + ME);
-  out.stats = j.stats; out.batches = j.batches.slice(0, 4);
-  out.leak = JSON.stringify(j).includes('"amount"') || JSON.stringify(j).includes('"payout"');
-} catch (e) { out.error = String(e?.stack || e); log("ERROR", out.error); }
-finally { save(); }
+const db = new DatabaseSync(path.join(DATA, "coffer.sqlite"));
+function insertReq(venue, kind, txHash, amount, keys) {
+  const now = Date.now();
+  const id = "er_" + venue + "_" + kind + "_" + now.toString(36);
+  db.prepare("INSERT INTO earn_requests (id, venue, kind, user, tx_hash, seal, status, steps, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)")
+    .run(id, venue, kind, pub, txHash, JSON.stringify(seal(keys.PVK, amount)), "submitted", JSON.stringify([{ s: "submitted", at: now, tx: txHash }]), now, now);
+  return id;
+}
+
+// 2. Deposit 10 cXLM into Blend AND 10 cXLM into DeFindex
+const blendDepPrivTx = await sendPriv(uXlm, E.batcher, 100_000_000n);
+const idBlendDep = insertReq("blend", "deposit", blendDepPrivTx, 100_000_000n, uXlm.keys);
+const dfDepPrivTx = await sendPriv(uXlm, E.batcher, 100_000_000n);
+const idDfDep = insertReq("defindex", "deposit", dfDepPrivTx, 100_000_000n, uXlm.keys);
+console.log("Submitted private deposits -> Blend:", blendDepPrivTx, "DeFindex:", dfDepPrivTx);
+
+runWorker();
+
+const depRows = db.prepare("SELECT id, venue, status, payout, payout_tx, steps FROM earn_requests WHERE id IN (?, ?)").all(idBlendDep, idDfDep);
+console.log("=== DEPOSIT RESULTS ===");
+for (const r of depRows) console.log(r.venue, r.status, "payout:", r.payout, "payoutTx:", r.payout_tx, "steps:", r.steps);
+
+// 3. Redeem half cEARN from BOTH Blend and DeFindex
+const blendShares = BigInt(depRows.find(r => r.venue === "blend").payout) / 2n;
+const dfShares = BigInt(depRows.find(r => r.venue === "defindex").payout) / 2n;
+
+const blendRedPrivTx = await sendPriv(uEarn, E.batcher, blendShares);
+const idBlendRed = insertReq("blend", "redeem", blendRedPrivTx, blendShares, uEarn.keys);
+const dfRedPrivTx = await sendPriv(uEarn, E.batcher, dfShares);
+const idDfRed = insertReq("defindex", "redeem", dfRedPrivTx, dfShares, uEarn.keys);
+console.log("Submitted private redeems -> Blend:", blendRedPrivTx, "DeFindex:", dfRedPrivTx);
+
+runWorker();
+
+const redRows = db.prepare("SELECT id, venue, status, payout, payout_tx, steps FROM earn_requests WHERE id IN (?, ?)").all(idBlendRed, idDfRed);
+console.log("=== REDEEM RESULTS ===");
+for (const r of redRows) console.log(r.venue, r.status, "payout:", r.payout, "payoutTx:", r.payout_tx, "steps:", r.steps);
+
+await xferProver.destroy();

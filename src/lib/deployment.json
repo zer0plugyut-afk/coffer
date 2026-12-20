@@ -58,35 +58,33 @@
     "usdcIssuer": "GDXABUSRHP4YA5CELHLNJQ4M3TX2BSJ6PEMDFCG2RA4PQLAQLRMFFQAN",
     "usdcSac": "CAUCAPON6T6IQXLTBPRFAOZY2G2TX7IXG4DXL36IDPDIH5I7WMSVP6GK",
     "cUsdc": "CCZSS76R3KT3DFA7HX37L3UUMKVCB6OP4QPLVYPRVQNYVFGXU36MIDWE",
+    "depositAsset": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    "cDeposit": "CBR6SD575V3RXUXHEV6WRJLYHX6COT62DZVZO73D5GMQEZ7J72O726TN",
     "batcher": "GBVHCN2DZKZJHQOX4YWM2OLLB7MIWYB4O3U3NORXSSV3WV2X37KS3B3S",
-    "floatTx": "2d3564e66e65a7e13875e67abfcd1126a1a8118855976f51902be3184e63c452",
     "shareUnderlying": "CAV32KDYSS3K2G6FBPPAAYNOBFF2JMN6G5QFSJXGDFK67KPS3DHVHPE3",
     "shareUnderlyingTx": "abff263ff1e1667e3a398cd4e2a0a741bf524c7e5c4f7054903efdea442dab01",
     "cEarn": "CBG2YQMVDJBZLMCWU545GBYTBRVFWQL2BE2JUGIAWNRB7ZVU3ICP5HIT",
     "cEarnTx": "0644fccc09dea8bebc6aebbe2c838b0d2542f143a247562a038925118dad81d6",
     "fromLedger": 6258875,
-    "evmWallet": "0x9296301eF9025408f069DE71Fdcd8e80D8a30758",
-    "evmFundTx": "0x14ea4babfa37701a7d5e457d284ff47d4caa3eeb89ed64dc2ff4520727a1bf7a",
-    "usdcMinterTx": "0x5f13da260afa59cdc74dce83dd4d4e74f5cb03a7a342f8cd842d488a7f92f310",
-    "usdtMinterTx": "0xf6242203c57ef1d43058e90c4fde5747027bda14c268d16ad50aa6f4de7acb94",
-    "sepolia": {
-      "chainId": 11155111,
-      "morpho": "0xd011EE229E7459ba1ddd22631eF7bF528d424A14",
-      "adaptiveCurveIrm": "0x8C5dDCD3F601c91D1BF51c8ec26066010ACAbA7c",
-      "vaultV2Factory": "0xb3fE2D5f8Af90f194B01db546397058Fcebb85D1",
-      "adapterFactory": "0x5481f54CACdf0aECE9f71F2Bb2c0A8e44b2d5D81",
-      "usdc": "0x2e6AD9E6D59bB4585ea0E6762c3b637dde29DAD2",
-      "usdt": "0x650F12bA31777DE8Ded47287a8CC86bE737646fe",
-      "oracle": "0xef5d9aa00eeE03f08D9D8b78326BEE61035fBAB1",
-      "vault": "0x428c4a7b0f160e9334D4B8755bF49bD1f6753f8b",
-      "adapter": "0xD83E6927eB9Bb60fe8999Ff15B3187393f63ECcb",
-      "market": {
-        "id": "0x09372ca465f71709e29e23436cc548c62c97b4bd2cc639ed8f8933ac3f8bafd9",
-        "loanToken": "0x2e6AD9E6D59bB4585ea0E6762c3b637dde29DAD2",
-        "collateralToken": "0x650F12bA31777DE8Ded47287a8CC86bE737646fe",
-        "oracle": "0xef5d9aa00eeE03f08D9D8b78326BEE61035fBAB1",
-        "irm": "0x8C5dDCD3F601c91D1BF51c8ec26066010ACAbA7c",
-        "lltv": "860000000000000000"
+    "venues": {
+      "blend": {
+        "name": "Blend",
+        "subtitle": "Testnet V2 Lending Pool",
+        "pool": "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
+        "asset": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+        "url": "https://www.blend.capital",
+        "llamaSlug": "blend-pools-v2",
+        "logo": "/brand/blend.webp"
+      },
+      "defindex": {
+        "name": "DeFindex",
+        "subtitle": "XLM Yield Vault",
+        "vault": "CCLV4H7WTLJQ7ATLHBBQV2WW3OINF3FOY5XZ7VPHZO7NH3D2ZS4GFSF6",
+        "strategy": "CDVLOSPJPQOTB6ZCWO5VSGTOLGMKTXSFWYTUP572GTPNOWX4F76X3HPM",
+        "asset": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+        "url": "https://www.defindex.io",
+        "llamaSlug": "defindex",
+        "logo": "/brand/defindex.webp"
       }
     }
   }

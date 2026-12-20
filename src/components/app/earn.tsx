@@ -2,24 +2,46 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { EARN, EARN_TOKENS, SEPOLIA_EXPLORER, fmtAmount, parseAmount, txUrl } from "@/lib/config";
+import { EARN_TOKENS, fmtAmount, parseAmount, short, txUrl } from "@/lib/config";
 import { friendlyError } from "@/lib/client/engine";
-import { addUsdcTrustline, claimEarnFaucet, fetchEarn, openAmount, submitEarn } from "@/lib/client/earn";
+import { fetchEarn, openAmount, submitEarn } from "@/lib/client/earn";
 import { useAccountInfo, usePrivateView, useSession } from "@/lib/client/session";
-import { EARN_STEPS, MIN_DEPOSIT, type EarnKind, type EarnRequest, type EarnStats, type EarnStep } from "@/lib/earn-core";
+import { EARN_STEPS, MIN_DEPOSIT, type EarnHistoryPoint, type EarnKind, type EarnRequest, type EarnStep, type EarnVenue, type EarnVenueStats } from "@/lib/earn-core";
 import { AmountWell, LiveSteps, Modal, ProgressBars, Stepper, type LiveState } from "../kite/extra";
 import { Icon, type IconName } from "../kite/icons";
 import { Badge, Button, Card, Empty, PageTitle, Pager, Segmented, StatusNote, usePaged } from "../kite/ui";
 import { TokenLogo } from "./token-ui";
 
-const [USDC_T, EARN_T] = EARN_TOKENS as [(typeof EARN_TOKENS)[number], (typeof EARN_TOKENS)[number]];
-const pct = (n: number | undefined, d = 2) => (n === undefined || !Number.isFinite(n) ? "—" : (n * 100).toFixed(d) + "%");
-const usd = (n: number | undefined) => (n === undefined ? "—" : n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }));
-const time = (ms: number) => new Date(ms).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const [XLM_T, EARN_T] = EARN_TOKENS as [(typeof EARN_TOKENS)[number], (typeof EARN_TOKENS)[number]];
+
+const fmtCompactUsd = (n: number | null | undefined) => {
+  if (n === null || n === undefined || !Number.isFinite(n)) return "—";
+  if (n >= 1_000_000_000) return "$" + (n / 1_000_000_000).toFixed(2) + "B";
+  if (n >= 1_000_000) return "$" + (n / 1_000_000).toFixed(2) + "M";
+  if (n >= 1_000) return "$" + (n / 1_000).toFixed(1) + "K";
+  return n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
+};
+
+const fmtCompactXlm = (n: number | null | undefined) => {
+  if (n === null || n === undefined || !Number.isFinite(n)) return "—";
+  if (n >= 1_000_000) return (n / 1_000_000).toFixed(2) + "M XLM";
+  if (n >= 1_000) return (n / 1_000).toFixed(1) + "K XLM";
+  return n.toLocaleString("en-US", { maximumFractionDigits: 2 }) + " XLM";
+};
+
+const fmtPct = (n: number | null | undefined, d = 1) =>
+  n === null || n === undefined || !Number.isFinite(n) ? "—" : n.toFixed(d) + "%";
+
+const fmtDate = (ms: number) =>
+  new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "2-digit" });
+
+const time = (ms: number) =>
+  new Date(ms).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
 const toInput = (v: bigint) => (Number(v) / 1e7).toString();
 
 function useEarn(address: string | null) {
-  return useQuery({ queryKey: ["earn", address], queryFn: () => fetchEarn(address), refetchInterval: 6_000 });
+  return useQuery({ queryKey: ["earn", address], queryFn: () => fetchEarn(address), refetchInterval: 8_000 });
 }
 
 /* ───────────── Page ───────────── */
@@ -27,73 +49,161 @@ function useEarn(address: string | null) {
 export function EarnView({ subject }: { subject: string }) {
   const { signer, wallets, unlockToken, unlocking } = useSession();
   const { data } = useEarn(subject);
+  const [venueId, setVenueId] = useState<EarnVenue>("blend");
   const [help, setHelp] = useState(false);
-  const unlocked = !!wallets[USDC_T.contract] && !!wallets[EARN_T.contract];
-  const unlockEarn = async () => { await unlockToken(USDC_T.contract); await unlockToken(EARN_T.contract); };
+
+  const unlocked = !!wallets[XLM_T.contract] && !!wallets[EARN_T.contract];
+  const unlockEarn = async () => {
+    await unlockToken(XLM_T.contract);
+    await unlockToken(EARN_T.contract);
+  };
   useEffect(() => {
     if (signer?.kind === "burner" && !unlocked) void unlockEarn();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signer?.kind, unlocked]);
-  const s = data?.stats ?? undefined;
+
+  const blend = data?.venues.blend;
+  const defindex = data?.venues.defindex;
+  const venue = venueId === "defindex" ? defindex : blend;
+
   return (
     <div>
       <PageTitle actions={<Button size="sm" icon="info" onClick={() => setHelp(true)}>How it works</Button>}>Earn</PageTitle>
-      <div className="-mt-4 mb-6 flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-[62ch] text-[14px] leading-6 text-muted">Earn interest on private USDC. Coffer pools deposits into a Morpho vault on Ethereum Sepolia. Your amount stays private. Only each batch total is public.</p>
-        <a href="https://morpho.org" target="_blank" rel="noreferrer" aria-label="Powered by Morpho" className="shrink-0">
-          <img src="/brand/powered-by-morpho-light.svg" alt="Powered by Morpho" className="h-8 w-auto dark:hidden" />
-          <img src="/brand/powered-by-morpho-dark.svg" alt="Powered by Morpho" className="hidden h-8 w-auto dark:block" />
-        </a>
+      <p className="-mt-4 mb-6 max-w-[66ch] text-[14px] leading-6 text-muted">
+        Earn yield on private XLM natively on Stellar Testnet. Choose between Blend and DeFindex — Coffer pools deposits into batches so your personal amount stays private and only batch totals touch the pool or vault.
+      </p>
+
+      {/* Venue selector cards */}
+      <div className="grid gap-3 sm:grid-cols-2">
+        {(["blend", "defindex"] as const).map((id) => {
+          const v = id === "blend" ? blend : defindex;
+          const active = venueId === id;
+          const label = id === "blend" ? "Blend" : "DeFindex";
+          const sub = id === "blend" ? "Testnet V2 Lending Pool" : "XLM Yield Vault";
+          const logo = id === "blend" ? "/brand/blend.webp" : "/brand/defindex.webp";
+          return (
+            <div
+              key={id}
+              role="button"
+              tabIndex={0}
+              onClick={() => setVenueId(id)}
+              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setVenueId(id); } }}
+              className={
+                "cursor-pointer rounded-3xl border p-4 transition-all sm:p-5 " +
+                (active
+                  ? "border-ink/35 bg-card shadow-sm ring-2 ring-ink/10"
+                  : "border-ink/10 bg-surface/60 hover:border-ink/25 hover:bg-card/80")
+              }
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <img src={logo} alt={label} className="h-10 w-10 shrink-0 rounded-full object-cover ring-1 ring-ink/10" />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[16px] font-medium tracking-[-0.02em]">{v?.name ?? label}</span>
+                      {active && <Badge tone="green">Selected</Badge>}
+                    </div>
+                    <div className="truncate text-[12px] text-muted">{v?.subtitle ?? sub}</div>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <div className="text-[11px] text-muted">Stellar TVL</div>
+                  <div className="text-[17px] font-medium tracking-[-0.03em] tabular-nums">{fmtCompactUsd(v?.protocolTvlUsd)}</div>
+                </div>
+              </div>
+              {v && (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-ink/[0.06] pt-3 text-[12px] text-muted">
+                  <span className="tabular-nums">Testnet: {fmtCompactUsd(v.testnetTvlUsd)} ({fmtCompactXlm(v.testnetTvlXlm)})</span>
+                  <div className="flex items-center gap-3" onClick={(e) => e.stopPropagation()}>
+                    <a href={v.contractUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline decoration-ink/25 underline-offset-4 hover:text-ink">
+                      {short(v.contract, 4)}
+                      <Icon name="external" size={12} />
+                    </a>
+                    <a href={v.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline decoration-ink/25 underline-offset-4 hover:text-ink">
+                      Site
+                      <Icon name="external" size={12} />
+                    </a>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat icon="vault" label="Total in vault" value={usd(s?.totalAssets)} />
-        <Stat icon="chart" label="Supply APY" value={pct(s?.supplyApy)} tone="green" />
-        <Stat icon="gauge" label="Utilization" value={pct(s?.utilization, 1)} />
-        <Stat icon="dollar" label="Share price" value={s ? s.sharePrice.toFixed(6) + " USDC" : "—"} />
+
+      {/* Venue stats */}
+      <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat icon="vault" label={(venue?.name ?? "Protocol") + " Stellar TVL"} value={fmtCompactUsd(venue?.protocolTvlUsd)} sub="Live via DefiLlama" />
+        <Stat
+          icon="dollar"
+          label="Testnet Pool TVL"
+          value={fmtCompactUsd(venue?.testnetTvlUsd)}
+          sub={venue?.testnetTvlXlm ? fmtCompactXlm(venue.testnetTvlXlm) : undefined}
+        />
+        <Stat
+          icon="chart"
+          label={venueId === "blend" ? "Testnet Supply APR" : "Strategy Supply APR"}
+          value={fmtPct(venue?.supplyApr, 1)}
+          sub={venue?.utilization !== null && venue?.utilization !== undefined ? `Utilization ${fmtPct(venue.utilization, 1)}` : undefined}
+          tone="green"
+        />
+        <Stat
+          icon="gauge"
+          label="Share price"
+          value={venue?.sharePriceXlm ? venue.sharePriceXlm.toFixed(4) + " XLM" : "—"}
+          sub={venue?.sharePriceXlm && venue?.xlmPriceUsd ? fmtCompactUsd(venue.sharePriceXlm * venue.xlmPriceUsd) + " / cEARN" : undefined}
+        />
       </div>
+
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
-        <ActionCard subject={subject} stats={s} unlocked={unlocked} unlocking={unlocking} onUnlock={unlockEarn} />
+        <ActionCard subject={subject} venueId={venueId} venue={venue} unlocked={unlocked} unlocking={unlocking} onUnlock={unlockEarn} />
         <div className="grid min-w-0 gap-6">
-          <Position stats={s} unlocked={unlocked} />
-          <HistoryChart history={data?.history ?? []} />
+          <Position venue={venue} unlocked={unlocked} />
+          <HistoryChart venue={venue} />
         </div>
       </div>
+
       <div className="mt-6">
         <Requests requests={data?.requests ?? []} />
       </div>
+
       <Modal open={help} onOpenChange={setHelp} title="How Earn works" wide>
         <LiveSteps
           steps={[
-            { label: "Get test USDC and make it private", state: "done", detail: "Add USDC to your account, claim test USDC, then make it private. Your private USDC balance is hidden on Stellar." },
-            { label: "Deposit privately", state: "done", detail: "You send private USDC to Earn. Nobody can see how much." },
-            { label: "Batched, unwrapped and routed", state: "done", detail: <>Earn groups deposits into a batch and unwraps the total, then routes it through NEAR Intents (via <a href="https://www.usetidepool.tech" target="_blank" rel="noreferrer" className="underline">Tidepool</a>, the testnet version of NEAR Intents) to USDC on Ethereum Sepolia. Only the batch total is public.</> },
-            { label: "Deposited into the Morpho vault", state: "done", detail: "The Sepolia USDC is deposited into the Coffer Earn USDC vault, which lends on Morpho. You get private cEARN shares for your part." },
-            { label: "Withdraw any time", state: "done", detail: "The reverse: send your shares back, Earn redeems them from the Morpho vault, routes the USDC through NEAR Intents back to Stellar, wraps it and sends you private USDC." },
+            { label: "Shield XLM into private cXLM", state: "done", detail: "Use test XLM from Friendbot and shield it into private cXLM. Your private balance stays hidden on Stellar." },
+            { label: "Choose Blend or DeFindex", state: "done", detail: "Send private cXLM to Earn for either the Blend Testnet V2 lending pool or the DeFindex XLM yield vault. Nobody can see your amount." },
+            { label: "Batched & supplied natively on Stellar", state: "done", detail: "Earn groups deposits into a batch, unwraps only the batch total, and supplies it directly into the Blend pool or DeFindex vault on Stellar Testnet." },
+            { label: "Receive private cEARN shares", state: "done", detail: "Earn sends you private cEARN shares representing your part of the position. Your share balance stays encrypted." },
+            { label: "Withdraw any time", state: "done", detail: "Send your cEARN shares back for the venue you used. Earn withdraws XLM directly from Blend or DeFindex, wraps it into cXLM, and sends it back privately." },
           ]}
         />
-        <p className="mt-4 text-[13px] leading-5 text-muted">Each bridge trip costs about 0.26%. Coffer&apos;s Earn service reads your amount so it can give you the right number of shares. It never shows it to anyone else.</p>
+        <p className="mt-4 text-[13px] leading-5 text-muted">
+          Everything settles natively on Stellar Testnet with no cross-chain bridge. Coffer&apos;s Earn service decrypts your deposit only to split shares accurately and never shares your amount.
+        </p>
         <div className="mt-4"><Button size="sm" href="/docs/earn" iconRight="arrow-right">Read the Earn guide</Button></div>
       </Modal>
     </div>
   );
 }
 
-function Stat({ icon, label, value, tone }: { icon: IconName; label: string; value: string; tone?: "green" }) {
+function Stat({ icon, label, value, sub, tone }: { icon: IconName; label: string; value: string; sub?: string; tone?: "green" }) {
   return (
     <Card className="min-w-0 p-4 sm:p-5">
-      <div className="flex items-center gap-2 text-[13px] text-muted"><Icon name={icon} size={16} />{label}</div>
+      <div className="flex items-center gap-2 text-[13px] text-muted"><Icon name={icon} size={16} /><span className="truncate">{label}</span></div>
       <div className={"mt-2 truncate text-[22px] tracking-[-0.04em] tabular-nums sm:text-[26px] " + (tone === "green" ? "text-[#0c9a53] dark:text-[#3df29a]" : "")}>{value}</div>
+      {sub && <div className="mt-1 truncate text-[12px] text-muted tabular-nums">{sub}</div>}
     </Card>
   );
 }
 
 /* ───────────── Position ───────────── */
 
-function Position({ stats, unlocked }: { stats?: EarnStats; unlocked: boolean }) {
+function Position({ venue, unlocked }: { venue?: EarnVenueStats; unlocked: boolean }) {
   const shares = usePrivateView(EARN_T.contract).data;
-  const usdc = usePrivateView(USDC_T.contract).data;
+  const xlm = usePrivateView(XLM_T.contract).data;
   const total = shares ? shares.spendable + shares.pending : null;
-  const value = total !== null && stats ? (Number(total) / 1e7) * stats.sharePrice : null;
+  const estXlm = total !== null && venue?.sharePriceXlm ? (Number(total) / 1e7) * venue.sharePriceXlm : null;
+  const estUsd = estXlm !== null && venue?.xlmPriceUsd ? estXlm * venue.xlmPriceUsd : null;
   return (
     <Card className="p-5 sm:p-6">
       <div className="flex items-center justify-between gap-3">
@@ -101,62 +211,88 @@ function Position({ stats, unlocked }: { stats?: EarnStats; unlocked: boolean })
         <span className="inline-flex items-center gap-1.5 text-[12px] text-muted"><Icon name="lock" size={14} />Read on this device</span>
       </div>
       {!unlocked ? (
-        <p className="mt-3 text-[14px] text-muted">Unlock Earn to see your shares and private USDC.</p>
+        <p className="mt-3 text-[14px] text-muted">Unlock Earn to see your private XLM and cEARN shares.</p>
       ) : (
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <Figure label="Value" value={value === null ? "…" : value.toLocaleString("en-US", { maximumFractionDigits: 4 }) + " USDC"} />
-          <Figure label="Shares" value={total === null ? "…" : fmtAmount(total) + " cEARN"} sub={shares && shares.pending > 0n ? fmtAmount(shares.pending) + " arriving" : undefined} />
-          <Figure label="Private USDC" value={usdc ? fmtAmount(usdc.spendable + usdc.pending) + " USDC" : "…"} sub={usdc && usdc.pending > 0n ? fmtAmount(usdc.pending) + " arriving" : undefined} />
+          <Figure
+            label={"Est. value (" + (venue?.name ?? "Venue") + ")"}
+            value={estXlm === null ? "…" : estXlm.toLocaleString("en-US", { maximumFractionDigits: 4 }) + " XLM"}
+            sub={estUsd !== null ? fmtCompactUsd(estUsd) : undefined}
+          />
+          <Figure
+            label="Shares"
+            value={total === null ? "…" : fmtAmount(total) + " cEARN"}
+            sub={shares && shares.pending > 0n ? fmtAmount(shares.pending) + " arriving" : undefined}
+          />
+          <Figure
+            label="Private XLM"
+            value={xlm ? fmtAmount(xlm.spendable + xlm.pending) + " cXLM" : "…"}
+            sub={xlm && xlm.pending > 0n ? fmtAmount(xlm.pending) + " arriving" : undefined}
+          />
         </div>
       )}
     </Card>
   );
 }
+
 function Figure({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="min-w-0 rounded-2xl bg-surface p-4 ring-1 ring-inset ring-ink/[0.06]">
-      <div className="text-[12px] text-muted">{label}</div>
+      <div className="truncate text-[12px] text-muted">{label}</div>
       <div className="mt-1 truncate text-[18px] tracking-[-0.03em] tabular-nums">{value}</div>
-      {sub && <div className="mt-0.5 truncate text-[12px] text-muted">{sub}</div>}
+      {sub && <div className="mt-0.5 truncate text-[12px] text-muted tabular-nums">{sub}</div>}
     </div>
   );
 }
 
-/* ───────────── Chart ───────────── */
+/* ───────────── Chart (DefiLlama Stellar TVL History) ───────────── */
 
-function HistoryChart({ history }: { history: EarnStats[] }) {
-  const [metric, setMetric] = useState<"Share price" | "APY">("Share price");
+function HistoryChart({ venue }: { venue?: EarnVenueStats }) {
   const [hover, setHover] = useState<number | null>(null);
-  const pts = history.map((h) => ({ t: h.ts, v: metric === "APY" ? h.supplyApy * 100 : h.sharePrice }));
+  const history: EarnHistoryPoint[] = venue?.history ?? [];
   const W = 600, Hh = 180, P = 6;
   const geo = useMemo(() => {
-    if (pts.length < 2) return null;
-    const t0 = pts[0]!.t, t1 = pts[pts.length - 1]!.t;
-    let lo = Math.min(...pts.map((p) => p.v)), hi = Math.max(...pts.map((p) => p.v));
-    if (hi - lo < 1e-12) { hi += Math.abs(hi) * 1e-6 || 1e-6; lo -= Math.abs(lo) * 1e-6 || 1e-6; }
+    if (history.length < 2) return null;
+    const t0 = history[0]!.ts, t1 = history[history.length - 1]!.ts;
+    let lo = Math.min(...history.map((p) => p.tvlUsd));
+    let hi = Math.max(...history.map((p) => p.tvlUsd));
+    if (hi - lo < 1e-6) { hi += Math.abs(hi) * 0.05 || 1; lo -= Math.abs(lo) * 0.05 || 1; }
     const x = (t: number) => P + ((t - t0) / Math.max(1, t1 - t0)) * (W - 2 * P);
     const y = (v: number) => P + (1 - (v - lo) / (hi - lo)) * (Hh - 2 * P);
-    const xy = pts.map((p) => [x(p.t), y(p.v)] as const);
+    const xy = history.map((p) => [x(p.ts), y(p.tvlUsd)] as const);
     const line = xy.map(([a, b], i) => (i ? "L" : "M") + a.toFixed(1) + " " + b.toFixed(1)).join(" ");
-    return { xy, line, area: line + " L" + xy[xy.length - 1]![0].toFixed(1) + " " + Hh + " L" + xy[0]![0].toFixed(1) + " " + Hh + " Z", lo, hi, t0, t1 };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [history, metric]);
-  const fmt = (v: number) => (metric === "APY" ? v.toFixed(2) + "%" : v.toFixed(6));
-  const h = hover !== null ? pts[hover] : pts[pts.length - 1];
+    const area = line + ` L ${xy[xy.length - 1]![0].toFixed(1)} ${Hh} L ${xy[0]![0].toFixed(1)} ${Hh} Z`;
+    return { line, area, xy, lo, hi, t0, t1 };
+  }, [history]);
+
+  const activePt = hover !== null && history[hover] ? history[hover]! : history[history.length - 1];
+
   return (
     <Card className="p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="text-[18px] tracking-[-0.03em]">History</div>
-          <div className="truncate text-[13px] text-muted tabular-nums">{h ? fmt(h.v) + " · " + time(h.t) : "—"}</div>
+        <div className="flex items-center gap-2.5">
+          {venue && <img src={venue.logo} alt={venue.name} className="h-6 w-6 rounded-full object-cover ring-1 ring-ink/10" />}
+          <div>
+            <div className="text-[16px] tracking-[-0.02em]">{venue?.name ?? "Venue"} Stellar TVL (90d)</div>
+            <div className="text-[12px] text-muted tabular-nums">
+              {activePt ? `${fmtCompactUsd(activePt.tvlUsd)} · ${fmtDate(activePt.ts)}` : "Loading DefiLlama history…"}
+            </div>
+          </div>
         </div>
-        <Segmented options={["Share price", "APY"] as const} value={metric} onChange={setMetric} label="Chart" />
+        {venue && (
+          <a href={venue.contractUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[12px] text-muted underline decoration-ink/25 underline-offset-4 hover:text-ink">
+            Testnet contract
+            <Icon name="external" size={12} />
+          </a>
+        )}
       </div>
       {!geo ? (
-        <p className="mt-6 text-[14px] text-muted">The chart fills in as Earn samples the vault every few minutes.</p>
+        <div className="mt-5 grid h-[180px] place-items-center rounded-2xl bg-surface text-[13px] text-muted">Loading Stellar TVL history…</div>
       ) : (
         <div className="mt-4">
-          <svg viewBox={"0 0 " + W + " " + Hh} preserveAspectRatio="none" className="h-[180px] w-full text-[#0c9a53] dark:text-[#3df29a]" role="img" aria-label={metric + " history"}
+          <svg
+            viewBox={`0 0 ${W} ${Hh}`}
+            className="h-[180px] w-full text-[#0c9a53] dark:text-[#3df29a]"
             onMouseLeave={() => setHover(null)}
             onMouseMove={(e) => {
               const r = e.currentTarget.getBoundingClientRect();
@@ -164,15 +300,18 @@ function HistoryChart({ history }: { history: EarnStats[] }) {
               let best = 0;
               geo.xy.forEach(([px], i) => { if (Math.abs(px - fx) < Math.abs(geo.xy[best]![0] - fx)) best = i; });
               setHover(best);
-            }}>
-            <path d={geo.area} fill="currentColor" opacity={0.08} />
+            }}
+          >
+            <path d={geo.area} fill="currentColor" opacity={0.09} />
             <path d={geo.line} fill="none" stroke="currentColor" strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
-            {hover !== null && <line x1={geo.xy[hover]![0]} x2={geo.xy[hover]![0]} y1={0} y2={Hh} stroke="currentColor" strokeOpacity={0.35} vectorEffect="non-scaling-stroke" />}
+            {hover !== null && geo.xy[hover] && (
+              <line x1={geo.xy[hover]![0]} x2={geo.xy[hover]![0]} y1={0} y2={Hh} stroke="currentColor" strokeOpacity={0.35} vectorEffect="non-scaling-stroke" />
+            )}
           </svg>
           <div className="mt-2 flex justify-between gap-3 text-[12px] text-muted tabular-nums">
-            <span className="truncate">{time(geo.t0)}</span>
-            <span className="truncate">Low {fmt(geo.lo)} · High {fmt(geo.hi)}</span>
-            <span className="truncate">{time(geo.t1)}</span>
+            <span className="truncate">{fmtDate(geo.t0)}</span>
+            <span className="truncate">Low {fmtCompactUsd(geo.lo)} · High {fmtCompactUsd(geo.hi)}</span>
+            <span className="truncate">{fmtDate(geo.t1)}</span>
           </div>
         </div>
       )}
@@ -182,21 +321,32 @@ function HistoryChart({ history }: { history: EarnStats[] }) {
 
 /* ───────────── Deposit / withdraw ───────────── */
 
-function ActionCard({ subject, stats, unlocked, unlocking, onUnlock }: { subject: string; stats?: EarnStats; unlocked: boolean; unlocking: boolean; onUnlock: () => Promise<void> }) {
+function ActionCard({
+  subject, venueId, venue, unlocked, unlocking, onUnlock,
+}: {
+  subject: string; venueId: EarnVenue; venue?: EarnVenueStats; unlocked: boolean; unlocking: boolean; onUnlock: () => Promise<void>;
+}) {
   const [mode, setMode] = useState<"Deposit" | "Withdraw">("Deposit");
   return (
     <Card className="p-6">
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-[14px] font-medium">
+          {venue && <img src={venue.logo} alt={venue.name} className="h-5 w-5 rounded-full object-cover" />}
+          <span>{venue?.name ?? (venueId === "blend" ? "Blend" : "DeFindex")}</span>
+        </div>
+        <span className="text-[12px] text-muted">Stellar Testnet</span>
+      </div>
       <Segmented options={["Deposit", "Withdraw"] as const} value={mode} onChange={setMode} label="Earn action" />
       <div className="mt-5">
         {!unlocked ? (
           <div>
-            <p className="text-[14px] leading-6 text-muted">Unlock Earn to use your private USDC and shares. Your wallet asks for a signature once for each.</p>
+            <p className="text-[14px] leading-6 text-muted">Unlock Earn to use your private cXLM and cEARN shares. Your wallet asks for a signature once for each.</p>
             <Button variant="dark" className="mt-4 w-full" icon="unlock" loading={unlocking} onClick={() => void onUnlock()}>Unlock Earn</Button>
           </div>
         ) : mode === "Deposit" ? (
-          <DepositFlow subject={subject} stats={stats} />
+          <DepositFlow subject={subject} venueId={venueId} venue={venue} />
         ) : (
-          <WithdrawFlow stats={stats} />
+          <WithdrawFlow venueId={venueId} venue={venue} />
         )}
       </div>
     </Card>
@@ -235,88 +385,127 @@ function Check({ done, label, children }: { done: boolean; label: string; childr
   );
 }
 
-function DepositFlow({ subject, stats }: { subject: string; stats?: EarnStats }) {
+function DepositFlow({ subject, venueId, venue }: { subject: string; venueId: EarnVenue; venue?: EarnVenueStats }) {
   const { signer, wallets } = useSession();
   const acct = useAccountInfo(subject);
-  const pv = usePrivateView(USDC_T.contract).data;
+  const pv = usePrivateView(XLM_T.contract).data;
   const sv = usePrivateView(EARN_T.contract).data;
   const [step, setStep] = useState(0);
   const [wrapAmt, setWrapAmt] = useState("");
   const [amt, setAmt] = useState("");
   const { busy, err, ok, run } = useRun();
-  const w = wallets[USDC_T.contract], sw = wallets[EARN_T.contract];
+  const w = wallets[XLM_T.contract], sw = wallets[EARN_T.contract];
   const funded = !!acct.data?.funded;
-  const line = acct.data?.balances.find((b) => b.code === "USDC" && b.issuer === EARN.usdcIssuer);
-  const pub = line ? BigInt(line.amount) : 0n;
+  const xlmBal = acct.data?.balances.find((b) => b.code === "XLM");
+  const pub = xlmBal ? BigInt(xlmBal.amount) : 0n;
   const wrap = parseAmount(wrapAmt), amount = parseAmount(amt);
-  const estShares = amount && stats ? (Number(amount) / 1e7) * 0.9974 / stats.sharePrice : null;
+  const estShares = amount && venue?.sharePriceXlm ? (Number(amount) / 1e7) / venue.sharePriceXlm : null;
+  const venueName = venue?.name ?? (venueId === "blend" ? "Blend" : "DeFindex");
 
   return (
     <div>
-      <Stepper steps={["Get USDC", "Make private", "Deposit"]} at={step} onPick={setStep} />
+      <Stepper steps={["Shield XLM", "Deposit"]} at={step} onPick={setStep} />
       <div className="mt-5 space-y-4">
         {step === 0 && (
           <>
             <ul className="space-y-2">
               <Check done={funded} label="Account has test XLM">
-                <span className="text-[12px] text-muted">Use the faucet on Assets</span>
+                <Button
+                  size="sm"
+                  loading={busy === "faucet"}
+                  onClick={() =>
+                    void run("faucet", async () => {
+                      const r = await fetch("/api/faucet", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address: subject }) });
+                      if (!r.ok) throw new Error("Friendbot didn't answer");
+                      await acct.refetch();
+                      return "10,000 test XLM added from Friendbot.";
+                    })
+                  }
+                >
+                  Get XLM
+                </Button>
               </Check>
-              <Check done={!!line} label="USDC added to your account">
-                <Button size="sm" loading={busy === "trust"} disabled={!funded || !signer} onClick={() => void run("trust", async () => { await addUsdcTrustline(signer!); await acct.refetch(); return "USDC added to your account."; })}>Add</Button>
-              </Check>
-            </ul>
-            <div className="flex items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3 ring-1 ring-inset ring-ink/[0.06]">
-              <span className="flex min-w-0 items-center gap-2.5"><TokenLogo symbol="USDC" size={26} /><span className="truncate text-[14px] tabular-nums">{fmtAmount(pub)} USDC</span></span>
-              <Button size="sm" icon="faucet" loading={busy === "faucet"} disabled={!line} onClick={() => void run("faucet", async () => { await claimEarnFaucet(subject); await acct.refetch(); return "100 test USDC is on its way."; })}>Get 100 USDC</Button>
-            </div>
-            <Button variant="dark" className="w-full" iconRight="arrow-right" onClick={() => setStep(1)}>Next</Button>
-          </>
-        )}
-        {step === 1 && (
-          <>
-            {pv && !pv.registered ? (
-              <ul className="space-y-2">
-                <Check done={false} label="Set up private USDC">
-                  <Button size="sm" loading={busy === "reg"} onClick={() => void run("reg", async () => { await w!.register(); return "Private USDC is set up."; })}>Set up</Button>
+              {pv && !pv.registered && (
+                <Check done={false} label="Set up private cXLM">
+                  <Button size="sm" loading={busy === "regu"} disabled={!w} onClick={() => void run("regu", async () => { await w!.register(); return "Private cXLM is ready."; })}>Set up</Button>
                 </Check>
-              </ul>
-            ) : (
-              <>
-                <AmountWell label="USDC to make private" value={wrapAmt} onChange={setWrapAmt} suffix={<TokenLogo symbol="USDC" size={26} />}
-                  hint={"Public balance: " + fmtAmount(pub) + " USDC"} max={pub > 0n ? () => setWrapAmt(toInput(pub)) : undefined} />
-                <Button variant="dark" className="w-full" icon="shield" disabled={!wrap || wrap > pub} loading={busy === "wrap"}
-                  onClick={() => void run("wrap", async (set) => { set("wrap"); await w!.shield(wrap!); await w!.merge(); setWrapAmt(""); return "Your USDC is private now."; })}>Make private</Button>
-                <div className="flex items-center justify-between gap-3 text-[13px] text-muted">
-                  <span className="truncate">Private USDC: {pv ? fmtAmount(pv.spendable) : "…"} spendable{pv && pv.pending > 0n ? ", " + fmtAmount(pv.pending) + " arriving" : ""}</span>
-                  {pv && pv.pending > 0n && <Button size="sm" icon="merge" loading={busy === "merge"} onClick={() => void run("merge", async () => { await w!.merge(); return "Moved to spendable."; })}>Move to spendable</Button>}
-                </div>
-              </>
+              )}
+              {sv && !sv.registered && (
+                <Check done={false} label="Set up private cEARN shares">
+                  <Button size="sm" loading={busy === "regs"} disabled={!sw} onClick={() => void run("regs", async () => { await sw!.register(); return "Private cEARN shares are ready."; })}>Set up</Button>
+                </Check>
+              )}
+            </ul>
+
+            <AmountWell
+              label="Shield XLM into private cXLM"
+              suffix="XLM"
+              value={wrapAmt}
+              onChange={setWrapAmt}
+              hint={"Available: " + fmtAmount(pub) + " XLM"}
+              max={() => setWrapAmt(toInput(pub > 50_000_000n ? pub - 50_000_000n : 0n))}
+            />
+            <Button
+              variant="dark"
+              className="w-full"
+              loading={busy === "wrap"}
+              disabled={!w || !pv?.registered || !wrap || wrap > pub}
+              onClick={() => void run("wrap", async () => { await w!.shield(wrap!); setWrapAmt(""); return "Shielded into private cXLM. Merge it below to spend."; })}
+            >
+              Shield XLM
+            </Button>
+            {pv && pv.pending > 0n && (
+              <div className="flex items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3 ring-1 ring-inset ring-ink/[0.06]">
+                <span className="truncate text-[13px] tabular-nums">{fmtAmount(pv.pending)} cXLM ready to merge</span>
+                <Button size="sm" loading={busy === "merge"} disabled={!w} onClick={() => void run("merge", async () => { await w!.merge(); return "Merged into spendable cXLM."; })}>Merge</Button>
+              </div>
             )}
-            <div className="flex gap-2">
-              <Button className="flex-1" icon="arrow-left" onClick={() => setStep(0)}>Back</Button>
-              <Button variant="dark" className="flex-1" iconRight="arrow-right" onClick={() => setStep(2)}>Next</Button>
-            </div>
+            <Button className="w-full" iconRight="arrow-right" onClick={() => setStep(1)}>
+              Continue to deposit
+            </Button>
           </>
         )}
-        {step === 2 && (
+
+        {step === 1 && (
           <>
             {sv && !sv.registered && (
               <ul className="space-y-2">
-                <Check done={false} label="Set up private shares (cEARN)">
-                  <Button size="sm" loading={busy === "reg2"} onClick={() => void run("reg2", async () => { await sw!.register(); return "You can receive shares now."; })}>Set up</Button>
+                <Check done={false} label="Set up private cEARN shares">
+                  <Button size="sm" loading={busy === "regs"} disabled={!sw} onClick={() => void run("regs", async () => { await sw!.register(); return "Private cEARN shares are ready."; })}>Set up</Button>
                 </Check>
               </ul>
             )}
-            <AmountWell label="Private USDC to deposit" value={amt} onChange={setAmt} suffix={<TokenLogo symbol="cUSDC" size={26} />}
-              hint={pv ? "Spendable: " + fmtAmount(pv.spendable) + " USDC" + (estShares ? " · about " + estShares.toFixed(4) + " shares" : "") : undefined}
-              max={pv && pv.spendable > 0n ? () => setAmt(toInput(pv.spendable)) : undefined} />
-            {amount !== null && amount < MIN_DEPOSIT && <p className="text-[12px] text-muted">The smallest deposit is 1 USDC.</p>}
-            <Button variant="dark" className="w-full" icon="deposit" disabled={!amount || amount < MIN_DEPOSIT || !pv || amount > pv.spendable || (sv ? !sv.registered : true)} loading={busy?.startsWith("dep") || (!!busy && busy.endsWith("…"))}
-              onClick={() => void run("dep", async (set) => { await submitEarn(signer!, w!, "deposit", amount!, set); setAmt(""); return "Deposit sent. Follow it below."; })}>Deposit</Button>
-            <Button className="w-full" icon="arrow-left" onClick={() => setStep(1)}>Back</Button>
+            <AmountWell
+              label={`Deposit into ${venueName}`}
+              suffix="cXLM"
+              value={amt}
+              onChange={setAmt}
+              hint={pv ? "Available: " + fmtAmount(pv.spendable) + " cXLM" : "…"}
+              max={pv ? () => setAmt(toInput(pv.spendable)) : undefined}
+            />
+            <div className="flex items-center justify-between text-[13px] text-muted tabular-nums">
+              <span>Estimated shares</span>
+              <span>{estShares ? estShares.toLocaleString("en-US", { maximumFractionDigits: 4 }) + " cEARN" : "—"}</span>
+            </div>
+            {amount && amount < MIN_DEPOSIT && <p className="text-[12px] text-muted">Minimum deposit is 1 cXLM.</p>}
+            <Button
+              variant="dark"
+              className="w-full"
+              loading={!!busy}
+              disabled={!signer || !w || !sv?.registered || !amount || amount < MIN_DEPOSIT || !pv || amount > pv.spendable}
+              onClick={() =>
+                void run("Depositing…", async (set) => {
+                  await submitEarn(signer!, w!, "deposit", amount!, venueId, set);
+                  setAmt("");
+                  return `Deposit queued for ${venueName}. Track it below.`;
+                })
+              }
+            >
+              {busy ?? `Deposit privately into ${venueName}`}
+            </Button>
           </>
         )}
-        {busy?.endsWith("…") && <p className="text-[13px] text-muted">{busy}</p>}
+
         {err && <StatusNote tone="err">{err}</StatusNote>}
         {ok && <StatusNote tone="ok">{ok}</StatusNote>}
       </div>
@@ -324,139 +513,175 @@ function DepositFlow({ subject, stats }: { subject: string; stats?: EarnStats })
   );
 }
 
-function WithdrawFlow({ stats }: { stats?: EarnStats }) {
+function WithdrawFlow({ venueId, venue }: { venueId: EarnVenue; venue?: EarnVenueStats }) {
   const { signer, wallets } = useSession();
   const sv = usePrivateView(EARN_T.contract).data;
   const [amt, setAmt] = useState("");
   const { busy, err, ok, run } = useRun();
   const sw = wallets[EARN_T.contract];
   const amount = parseAmount(amt);
-  const est = amount && stats ? (Number(amount) / 1e7) * stats.sharePrice * 0.9974 : null;
+  const estXlm = amount && venue?.sharePriceXlm ? (Number(amount) / 1e7) * venue.sharePriceXlm : null;
+  const venueName = venue?.name ?? (venueId === "blend" ? "Blend" : "DeFindex");
+
   return (
     <div className="space-y-4">
-      <p className="text-[13px] leading-5 text-muted">Send your shares back. Earn takes your part out of the vault, bridges it to Stellar and sends you private USDC.</p>
-      <AmountWell label="Shares to withdraw" value={amt} onChange={setAmt} suffix={<span className="pr-2 text-[14px] text-muted">cEARN</span>}
-        hint={sv ? "Spendable: " + fmtAmount(sv.spendable) + " cEARN" + (est ? " · about " + est.toFixed(4) + " USDC" : "") : undefined}
-        max={sv && sv.spendable > 0n ? () => setAmt(toInput(sv.spendable)) : undefined} />
       {sv && sv.pending > 0n && (
-        <div className="flex items-center justify-between gap-3 text-[13px] text-muted">
-          <span className="truncate">{fmtAmount(sv.pending)} shares arriving</span>
-          <Button size="sm" icon="merge" loading={busy === "merge"} onClick={() => void run("merge", async () => { await sw!.merge(); return "Moved to spendable."; })}>Move to spendable</Button>
+        <div className="flex items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3 ring-1 ring-inset ring-ink/[0.06]">
+          <span className="truncate text-[13px] tabular-nums">{fmtAmount(sv.pending)} cEARN arriving</span>
+          <Button size="sm" loading={busy === "merge"} disabled={!sw} onClick={() => void run("merge", async () => { await sw!.merge(); return "Shares merged into your balance."; })}>Merge</Button>
         </div>
       )}
-      <Button variant="dark" className="w-full" icon="receive" disabled={!amount || !sv || amount > sv.spendable} loading={!!busy && busy !== "merge"}
-        onClick={() => void run("wd", async (set) => { await submitEarn(signer!, sw!, "redeem", amount!, set); setAmt(""); return "Withdrawal sent. Follow it below."; })}>Withdraw</Button>
-      {busy?.endsWith("…") && <p className="text-[13px] text-muted">{busy}</p>}
+      <AmountWell
+        label={`Withdraw from ${venueName}`}
+        suffix="cEARN"
+        value={amt}
+        onChange={setAmt}
+        hint={sv ? "Available: " + fmtAmount(sv.spendable) + " cEARN" : "…"}
+        max={sv ? () => setAmt(toInput(sv.spendable)) : undefined}
+      />
+      <div className="flex items-center justify-between text-[13px] text-muted tabular-nums">
+        <span>Estimated return</span>
+        <span>{estXlm ? estXlm.toLocaleString("en-US", { maximumFractionDigits: 4 }) + " cXLM" : "—"}</span>
+      </div>
+      <Button
+        variant="dark"
+        className="w-full"
+        loading={!!busy}
+        disabled={!signer || !sw || !amount || !sv || amount > sv.spendable}
+        onClick={() =>
+          void run("Withdrawing…", async (set) => {
+            await submitEarn(signer!, sw!, "redeem", amount!, venueId, set);
+            setAmt("");
+            return `Withdrawal queued from ${venueName}. Track it below.`;
+          })
+        }
+      >
+        {busy ?? `Withdraw from ${venueName}`}
+      </Button>
       {err && <StatusNote tone="err">{err}</StatusNote>}
       {ok && <StatusNote tone="ok">{ok}</StatusNote>}
     </div>
   );
 }
 
-/* ───────────── Requests ───────────── */
-
-const BADGE: Record<string, { label: string; tone: "neutral" | "green" | "amber" | "red" | "blue" }> = {
-  submitted: { label: "Checking", tone: "blue" }, batched: { label: "Batched", tone: "blue" }, unwrapped: { label: "Unwrapped", tone: "blue" },
-  out_of_vault: { label: "Out of vault", tone: "blue" }, bridging: { label: "Bridging", tone: "amber" }, in_vault: { label: "In vault", tone: "blue" },
-  done: { label: "Done", tone: "green" }, rejected: { label: "Not accepted", tone: "red" },
-};
-
-function stages(r: EarnRequest): { label: string; state: LiveState; step?: EarnStep }[] {
-  const order = EARN_STEPS[r.kind];
-  let first = true;
-  return order.map((o) => {
-    const step = r.steps.find((s) => s.s === o.s);
-    if (step || r.status === "done") return { label: o.label, state: "done" as const, step };
-    if (first) { first = false; return { label: o.label, state: r.status === "rejected" ? ("fail" as const) : ("now" as const) }; }
-    return { label: o.label, state: "wait" as const };
-  });
-}
+/* ───────────── Requests & progress ───────────── */
 
 function Requests({ requests }: { requests: EarnRequest[] }) {
-  const p = usePaged(requests, 8);
-  const [open, setOpen] = useState<string | null>(null);
-  const sel = requests.find((r) => r.id === open) ?? null;
+  const { wallets } = useSession();
+  const paged = usePaged(requests, 8);
+  const [open, setOpen] = useState<EarnRequest | null>(null);
+  const live = open ? requests.find((r) => r.id === open.id) ?? open : null;
+
   return (
-    <Card className="overflow-hidden">
-      <div className="px-5 pt-5 pb-3 text-[18px] tracking-[-0.03em]">Your deposits and withdrawals</div>
-      {requests.length === 0 ? (
-        <Empty title="Nothing here yet" text="Each deposit and withdrawal shows up here with its progress: batched, unwrapped, bridging and in the vault." />
+    <Card className="p-5 sm:p-6">
+      <div className="flex items-center justify-between gap-3">
+        <div className="text-[18px] tracking-[-0.03em]">Your Earn activity</div>
+        <span className="text-[12px] text-muted">{requests.length ? `${requests.length} total` : ""}</span>
+      </div>
+      {!requests.length ? (
+        <div className="mt-4"><Empty title="No deposits yet" text="Deposit private cXLM into Blend or DeFindex above. Each step updates live here." /></div>
       ) : (
-        <ul className="divide-y divide-ink/[0.06] border-t border-ink/[0.06]">
-          {p.rows.map((r) => <Row key={r.id} r={r} onOpen={() => setOpen(r.id)} />)}
-        </ul>
+        <>
+          <ul className="mt-4 divide-y divide-ink/[0.06]">
+            {paged.rows.map((r) => {
+              const stepIdx = Math.max(0, EARN_STEPS[r.kind].findIndex((s) => s.s === r.status));
+              const done = r.status === "in_vault" || r.status === "done";
+              const amt = openAmount(wallets[r.kind === "deposit" ? XLM_T.contract : EARN_T.contract], r.seal);
+              const venueLabel = r.venue === "defindex" ? "DeFindex" : "Blend";
+              return (
+                <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <TokenLogo symbol={r.kind === "deposit" ? "XLM" : "cEARN"} size={28} />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 text-[14px]">
+                        <span className="font-medium">{r.kind === "deposit" ? "Deposit" : "Withdraw"}</span>
+                        <Badge tone="neutral">{venueLabel}</Badge>
+                        {amt !== null && (
+                          <span className="tabular-nums text-muted">
+                            {fmtAmount(amt)} {r.kind === "deposit" ? "cXLM" : "cEARN"}
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-0.5 text-[12px] text-muted">{time(r.createdAt)}</div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    {r.status === "rejected" ? (
+                      <Badge tone="red">Rejected</Badge>
+                    ) : (
+                      <div className="w-32">
+                        <ProgressBars stages={EARN_STEPS[r.kind].map((st, idx) => ({ label: st.label, state: done || idx < stepIdx ? "done" : idx === stepIdx ? "now" : "wait" }))} />
+                        <div className="mt-1 text-right text-[11px] text-muted">
+                          {done ? (r.kind === "deposit" ? "In vault" : "Back in wallet") : (EARN_STEPS[r.kind][stepIdx]?.label ?? "Queued")}
+                        </div>
+                      </div>
+                    )}
+                    <Button size="sm" onClick={() => setOpen(r)}>Details</Button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <Pager {...paged} label="requests" />
+        </>
       )}
-      <Pager {...p} label="Earn requests" />
-      {sel && <Detail r={sel} onClose={() => setOpen(null)} />}
+
+      <Modal open={!!live} onOpenChange={(o) => !o && setOpen(null)} title={live ? `${live.kind === "deposit" ? "Deposit" : "Withdraw"} · ${live.venue === "defindex" ? "DeFindex" : "Blend"}` : ""} wide>
+        {live && <RequestDetail r={live} />}
+      </Modal>
     </Card>
   );
 }
 
-function useAmounts(r: EarnRequest) {
-  const { wallets } = useSession();
-  const inW = wallets[r.kind === "deposit" ? USDC_T.contract : EARN_T.contract];
-  const outW = wallets[r.kind === "deposit" ? EARN_T.contract : USDC_T.contract];
-  return { sent: openAmount(inW, r.seal), got: openAmount(outW, r.payoutSeal) };
-}
-const unitIn = (k: EarnKind) => (k === "deposit" ? "USDC" : "cEARN");
-const unitOut = (k: EarnKind) => (k === "deposit" ? "cEARN" : "USDC");
-
-function Row({ r, onOpen }: { r: EarnRequest; onOpen: () => void }) {
-  const { sent } = useAmounts(r);
-  const b = BADGE[r.status] ?? BADGE.submitted!;
+function TxA({ tx }: { tx: string }) {
   return (
-    <li>
-      <button type="button" onClick={onOpen} className="grid w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-5 py-3 text-left hover:bg-ink/[0.02] sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1.3fr)_auto_auto]">
-        <span className="grid h-8 w-8 place-items-center rounded-full bg-surface ring-1 ring-inset ring-ink/[0.06]"><Icon name={r.kind === "deposit" ? "deposit" : "receive"} size={16} /></span>
-        <span className="min-w-0">
-          <span className="block truncate text-[14px]">{r.kind === "deposit" ? "Deposit" : "Withdraw"} {sent !== null ? fmtAmount(sent) + " " + unitIn(r.kind) : "· amount locked"}</span>
-          <span className="block truncate text-[12px] text-muted">{time(r.createdAt)}</span>
-        </span>
-        <span className="hidden min-w-0 sm:block"><ProgressBars stages={stages(r)} /></span>
-        <Badge tone={b.tone}>{b.label}</Badge>
-        <Icon name="arrow-right" size={16} className="hidden text-ink/35 sm:block" />
-      </button>
-    </li>
-  );
-}
-
-function TxA({ tx, chain }: { tx: string; chain?: "sepolia" }) {
-  const href = chain === "sepolia" ? SEPOLIA_EXPLORER + "/tx/" + tx : txUrl(tx);
-  return (
-    <a href={href} target="_blank" rel="noreferrer" className="inline-flex max-w-full items-center gap-1 underline decoration-ink/20 underline-offset-2 hover:text-ink">
-      <span className="truncate font-mono">{tx.slice(0, 10)}…{tx.slice(-6)}</span><Icon name="external" size={12} />
+    <a href={txUrl(tx)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline decoration-ink/25 underline-offset-4 hover:text-ink">
+      {short(tx, 5)}
+      <Icon name="external" size={12} />
     </a>
   );
 }
 
-function Detail({ r, onClose }: { r: EarnRequest; onClose: () => void }) {
-  const { sent, got } = useAmounts(r);
-  const st = stages(r);
-  const first = r.steps.find((s) => s.s === "submitted");
-  const done = r.steps.find((s) => s.s === "done");
-  const WHERE: Record<string, string> = {
-    batched: "Grouped with other requests into one batch.", unwrapped: "The batch total left the private USDC pool on Stellar.",
-    out_of_vault: "Your part came out of the Morpho vault on Sepolia.", bridging: "Routing through NEAR Intents between Stellar and Ethereum Sepolia.",
-    in_vault: "Deposited into the Coffer Earn USDC vault on Morpho.", done: "USDC is back in your private balance.",
+function RequestDetail({ r }: { r: EarnRequest }) {
+  const { wallets } = useSession();
+  const venueLabel = r.venue === "defindex" ? "DeFindex XLM Vault" : "Blend Testnet V2 Pool";
+  const inAmt = openAmount(wallets[r.kind === "deposit" ? XLM_T.contract : EARN_T.contract], r.seal);
+  const outAmt = openAmount(wallets[r.kind === "deposit" ? EARN_T.contract : XLM_T.contract], r.payoutSeal);
+  const stepMap = new Map<string, EarnStep>(r.steps.map((s) => [s.s, s]));
+  const details: Record<string, string> = {
+    batched: "Grouped into a batch so only the batch total becomes public.",
+    unwrapped: "Batch total unwrapped to native XLM on Stellar Testnet.",
+    out_of_vault: `Withdrawn from ${venueLabel} on Stellar Testnet.`,
+    in_vault: `Supplied into ${venueLabel} on Stellar Testnet. Your private cEARN shares were sent.`,
+    done: "Private cXLM is back in your wallet.",
   };
+
+  const list = EARN_STEPS[r.kind].map((st) => {
+    const hit = stepMap.get(st.s);
+    const state: LiveState = r.status === "rejected" ? "fail" : hit ? "done" : "wait";
+    return {
+      label: st.label,
+      state,
+      detail: (
+        <>
+          {details[st.s]} {hit?.tx && <> · <TxA tx={hit.tx} /></>}
+        </>
+      ),
+    };
+  });
+
   return (
-    <Modal open onOpenChange={(o) => !o && onClose()} title={r.kind === "deposit" ? "Deposit" : "Withdrawal"}>
-      <div className="mb-4 grid grid-cols-2 gap-3">
-        <div className="min-w-0 rounded-2xl bg-well p-3"><div className="text-[12px] text-muted">You sent</div><div className="truncate text-[15px] tabular-nums">{sent !== null ? fmtAmount(sent) + " " + unitIn(r.kind) : "Locked"}</div></div>
-        <div className="min-w-0 rounded-2xl bg-well p-3"><div className="text-[12px] text-muted">You got</div><div className="truncate text-[15px] tabular-nums">{got !== null ? fmtAmount(got) + " " + unitOut(r.kind) : r.status === "done" ? "Locked" : "Not yet"}</div></div>
+    <div className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Figure label="Sent" value={inAmt !== null ? `${fmtAmount(inAmt)} ${r.kind === "deposit" ? "cXLM" : "cEARN"}` : "Private"} sub={r.txHash ? short(r.txHash, 6) : undefined} />
+        <Figure label="Received" value={outAmt !== null ? `${fmtAmount(outAmt)} ${r.kind === "deposit" ? "cEARN" : "cXLM"}` : (r.payoutTx ? "Private" : "Pending")} sub={r.payoutTx ? short(r.payoutTx, 6) : undefined} />
       </div>
-      <LiveSteps
-        steps={[
-          { label: "Private payment sent", state: "done", detail: first ? <span className="flex flex-wrap gap-x-2">{time(first.at)} <TxA tx={r.txHash} /></span> : undefined },
-          ...st.map((s) => ({
-            label: s.label, state: s.state,
-            detail: s.step ? <span className="block">{WHERE[s.step.s]} <span className="flex flex-wrap gap-x-2">{time(s.step.at)} {s.step.tx && <TxA tx={s.step.tx} chain={s.step.chain} />}</span></span> : undefined,
-          })),
-          ...(r.kind === "deposit" ? [{ label: "Shares sent to you", state: (done ? "done" : "wait") as LiveState, detail: done ? <span className="flex flex-wrap gap-x-2">{time(done.at)} {done.tx && <TxA tx={done.tx} />}</span> : undefined }] : []),
-        ]}
-      />
-      {r.note && <StatusNote tone={r.status === "rejected" ? "err" : "warn"} className="mt-4">{r.note}</StatusNote>}
-      {r.status === "done" && <p className="mt-4 text-[13px] leading-5 text-muted">It arrives as a pending private balance. Use Move to spendable before you use it.</p>}
-    </Modal>
+      <LiveSteps steps={list} />
+      {r.note && <StatusNote tone="err">{r.note}</StatusNote>}
+      <div className="flex flex-wrap gap-4 pt-2 text-[12px] text-muted">
+        <span>Deposit tx: <TxA tx={r.txHash} /></span>
+        {r.payoutTx && <span>Payout tx: <TxA tx={r.payoutTx} /></span>}
+      </div>
+    </div>
   );
 }

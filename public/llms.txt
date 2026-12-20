@@ -1,22 +1,22 @@
 # Coffer (Wallet)
 
-> Coffer (Wallet): a confidential wallet on Stellar Testnet. Personal wallet, M-of-N Safe with co-signers, private RFQ swaps with an auto-quoting maker, Earn on Morpho via NEAR Intents (via [Tidepool](https://www.usetidepool.tech), the testnet version of NEAR Intents), and auditor view with selective disclosure. Amounts stay encrypted.
+> Coffer (Wallet): a confidential wallet on Stellar Testnet. Personal wallet, M-of-N Safe with co-signers, private RFQ swaps with an auto-quoting maker, native Stellar Earn on Blend and DeFindex, and auditor view with selective disclosure. Amounts stay encrypted.
 
-Coffer (Wallet) is a confidential wallet for Stellar Testnet. It has five parts: a confidential personal wallet; a confidential M-of-N Safe with co-signers; private RFQ swaps with an auto-quoting market maker; Earn on Morpho, where private USDC deposits go into a Morpho vault on Ethereum Sepolia through NEAR Intents; and an auditor view with selective disclosure. Balances, payment amounts, swap amounts and Earn positions stay encrypted; the Stellar network checks every private action with a zero-knowledge proof made in the browser. Stellar Testnet only; all tokens are test tokens with no value.
+Coffer (Wallet) is a confidential wallet for Stellar Testnet. It has five parts: a confidential personal wallet; a confidential M-of-N Safe with co-signers; private RFQ swaps with an auto-quoting market maker; native Stellar Earn, where private cXLM deposits are batched directly into Blend Testnet V2 and DeFindex XLM Vault on Stellar Testnet; and an auditor view with selective disclosure. Balances, payment amounts, swap amounts and Earn positions stay encrypted; the Stellar network checks every private action with a zero-knowledge proof made in the browser. Stellar Testnet only; all tokens are test tokens with no value.
 
-Tokens: cXLM, cUSDC (backed by [Tidepool](https://www.usetidepool.tech) (NEAR Intents testnet) USDC), cUSDT (backed by [Tidepool](https://www.usetidepool.tech) (NEAR Intents testnet) USDT), cEURC, cWBTC.
+Tokens: cXLM, cUSDC, cUSDT, cEURC, cWBTC, cEARN.
 
 ## Docs
 
-- [Overview](https://coffer-production-3f30a51f.up.railway.app/docs)
-- [Personal wallet](https://coffer-production-3f30a51f.up.railway.app/docs/personal-wallet)
-- [Confidential Safes](https://coffer-production-3f30a51f.up.railway.app/docs/confidential-safes)
-- [Swap](https://coffer-production-3f30a51f.up.railway.app/docs/swap)
-- [Earn](https://coffer-production-3f30a51f.up.railway.app/docs/earn)
-- [Auditor view](https://coffer-production-3f30a51f.up.railway.app/docs/auditor-view)
-- [Selective disclosure](https://coffer-production-3f30a51f.up.railway.app/docs/selective-disclosure)
-- [Testnet contracts](https://coffer-production-3f30a51f.up.railway.app/docs/testnet-contracts)
+- [Overview](https://coffer.up.railway.app/docs)
+- [Personal wallet](https://coffer.up.railway.app/docs/personal-wallet)
+- [Confidential Safes](https://coffer.up.railway.app/docs/confidential-safes)
+- [Swap](https://coffer.up.railway.app/docs/swap)
+- [Earn](https://coffer.up.railway.app/docs/earn)
+- [Auditor view](https://coffer.up.railway.app/docs/auditor-view)
+- [Selective disclosure](https://coffer.up.railway.app/docs/selective-disclosure)
+- [Testnet contracts](https://coffer.up.railway.app/docs/testnet-contracts)
 
 ## App
 
-- [Live app](https://coffer-production-3f30a51f.up.railway.app/app)
+- [Live app](https://coffer.up.railway.app/app)

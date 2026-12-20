@@ -45,17 +45,21 @@ export function db(): DatabaseSync {
       amount_display TEXT, sender_address TEXT, recipient_address TEXT, proof_json TEXT NOT NULL, created_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS disclosure_proofs_tx ON disclosure_proofs(tx_hash);
-    CREATE TABLE IF NOT EXISTS earn_requests (id TEXT PRIMARY KEY, kind TEXT NOT NULL, user TEXT NOT NULL, tx_hash TEXT NOT NULL UNIQUE, seal TEXT,
+    CREATE TABLE IF NOT EXISTS earn_requests (id TEXT PRIMARY KEY, venue TEXT NOT NULL DEFAULT 'blend', kind TEXT NOT NULL, user TEXT NOT NULL, tx_hash TEXT NOT NULL UNIQUE, seal TEXT,
       amount TEXT, payout TEXT, payout_seal TEXT, payout_tx TEXT, batch_id TEXT, status TEXT NOT NULL, steps TEXT NOT NULL DEFAULT '[]', note TEXT,
       created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS earn_requests_user ON earn_requests(user, created_at);
-    CREATE TABLE IF NOT EXISTS earn_batches (id TEXT PRIMARY KEY, kind TEXT NOT NULL, total TEXT NOT NULL, status TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}',
+    CREATE TABLE IF NOT EXISTS earn_batches (id TEXT PRIMARY KEY, venue TEXT NOT NULL DEFAULT 'blend', kind TEXT NOT NULL, total TEXT NOT NULL, status TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}',
       note TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS earn_stats (ts INTEGER PRIMARY KEY, total_assets REAL, share_price REAL, supply_apy REAL, borrow_apy REAL, utilization REAL);
     CREATE TABLE IF NOT EXISTS earn_faucet (address TEXT PRIMARY KEY, last_at INTEGER NOT NULL);
   `);
   const cols = (d.prepare("PRAGMA table_info(safe_proposals)").all() as { name: string }[]).map((c) => c.name);
   if (!cols.includes("token")) d.exec("ALTER TABLE safe_proposals ADD COLUMN token TEXT");
+  const erCols = (d.prepare("PRAGMA table_info(earn_requests)").all() as { name: string }[]).map((c) => c.name);
+  if (!erCols.includes("venue")) d.exec("ALTER TABLE earn_requests ADD COLUMN venue TEXT NOT NULL DEFAULT 'blend'");
+  const ebCols = (d.prepare("PRAGMA table_info(earn_batches)").all() as { name: string }[]).map((c) => c.name);
+  if (!ebCols.includes("venue")) d.exec("ALTER TABLE earn_batches ADD COLUMN venue TEXT NOT NULL DEFAULT 'blend'");
   const ins = d.prepare(
     "INSERT OR IGNORE INTO tokens (contract, symbol, name, underlying, underlying_symbol, decimals, factory, added_at) VALUES (?,?,?,?,?,?,?,?)",
   );

@@ -40,7 +40,7 @@ export type TokenInfo = {
   decimals: number;
   factory: string;
   live?: boolean;
-  /** Set for tokens over a classic Stellar asset (Tidepool's USDC / USDT): its issuer, so wallets need a trustline. */
+  /** Set for tokens over a classic Stellar asset (USDC / USDT): its issuer, so wallets need a trustline. */
   issuer?: string;
 };
 
@@ -49,7 +49,7 @@ const TEST = (deployment as unknown as { testTokens?: Record<string, Deployed> }
 const extra = (code: string, name: string): TokenInfo[] =>
   TEST[code] ? [{ contract: TEST[code].confidential, symbol: `c${code}`, name: `Confidential ${code}`, underlying: TEST[code].underlying, underlyingSymbol: code, decimals: DECIMALS, factory: CONTRACTS.factory, ...(TEST[code].issuer ? { issuer: TEST[code].issuer } : {}) }] : [];
 
-/** The five tokens Coffer supports: cXLM, cUSDC and cUSDT over Tidepool's Stellar Testnet USDC / USDT, and Coffer's test EURC and WBTC. */
+/** The five tokens Coffer supports: cXLM over native Testnet XLM, plus test cUSDC, cEURC, cWBTC and cUSDT. */
 export const DEFAULT_TOKENS: TokenInfo[] = [
   { contract: CONTRACTS.token, symbol: "cXLM", name: "Confidential XLM", underlying: CONTRACTS.xlmSac, underlyingSymbol: "XLM", decimals: DECIMALS, factory: CONTRACTS.factory },
   ...extra("USDC", "USD Coin"),
@@ -99,14 +99,22 @@ export const accountUrl = (a: string) => `${NETWORK.explorer}/${a.startsWith("C"
 /* ───────────── Earn ───────────── */
 
 type EarnDeployment = {
-  batcher: string; usdcIssuer: string; usdcSac: string; cUsdc: string; shareUnderlying: string; cEarn: string; evmWallet: string;
-  sepolia: { chainId: number; vault: string; morpho: string; usdc: string; adapter: string; market: { id: string } };
+  batcher: string;
+  usdcIssuer: string;
+  usdcSac: string;
+  cUsdc: string;
+  depositAsset: string;
+  cDeposit: string;
+  shareUnderlying: string;
+  cEarn: string;
+  venues: {
+    blend: { name: string; subtitle: string; pool: string; asset: string; url: string; llamaSlug: string; logo: string };
+    defindex: { name: string; subtitle: string; vault: string; strategy: string; asset: string; url: string; llamaSlug: string; logo: string };
+  };
 };
-/** Coffer Earn: private USDC over Tidepool's Testnet USDC, batched into a Morpho vault on Ethereum Sepolia. */
+/** Coffer Earn: private XLM batched directly into Blend and DeFindex on Stellar Testnet. */
 export const EARN = (deployment as unknown as { earn: EarnDeployment }).earn;
 export const EARN_TOKENS: TokenInfo[] = [
-  // Earn uses Coffer's cUSDC itself (Tidepool USDC), so one balance covers the wallet and Earn.
-  DEFAULT_TOKENS.find((t) => t.contract === EARN.cUsdc) ?? { contract: EARN.cUsdc, symbol: "cUSDC", name: "Confidential USDC", underlying: EARN.usdcSac, underlyingSymbol: "USDC", decimals: DECIMALS, factory: CONTRACTS.factory, issuer: EARN.usdcIssuer },
+  DEFAULT_TOKENS.find((t) => t.contract === EARN.cDeposit) ?? DEFAULT_TOKENS[0]!,
   { contract: EARN.cEarn, symbol: "cEARN", name: "Earn shares", underlying: EARN.shareUnderlying, underlyingSymbol: "EARN", decimals: DECIMALS, factory: CONTRACTS.factory },
 ];
-export const SEPOLIA_EXPLORER = "https://sepolia.etherscan.io";

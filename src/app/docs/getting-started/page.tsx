@@ -24,7 +24,7 @@ export default function Page() {
       </p>
       <UL>
         <li><B>XLM</B>: press the faucet button next to XLM. Coffer asks the Stellar Testnet <B>Friendbot</B> to send 10,000 test XLM to your address. Friendbot funds each new account once.</li>
-        <li><B>USDC</B>, <B>EURC</B>, <B>WBTC</B> and <B>USDT</B>: press the faucet button next to each one. Coffer&apos;s in-app <B>Testnet faucet</B> sends 10,000 test USDC, EURC or USDT, or 1 test WBTC, to your account. USDC and USDT are NEAR Intents (via <A href="https://www.usetidepool.tech">Tidepool</A>, the testnet version of NEAR Intents) Testnet assets, so the first time you also sign once to add them to your account (a trustline).</li>
+        <li><B>USDC</B>, <B>EURC</B>, <B>WBTC</B> and <B>USDT</B>: press the faucet button next to each one. Coffer&apos;s in-app <B>Testnet faucet</B> sends 10,000 test USDC, EURC or USDT, or 1 test WBTC, to your account. USDC and USDT are Stellar Testnet classic test assets, so the first time you also sign once to add them to your account (a trustline).</li>
       </UL>
       <p>Get test XLM first, because a new account needs XLM before it can hold the other test tokens. You can shield any of these test tokens into its private version:</p>
       <SupportedTokens />

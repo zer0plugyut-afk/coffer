@@ -329,7 +329,7 @@ function SwapTokenButton({ token, label, onClick }: { token: TokenInfo; label: s
 
 /** Short line under a token: what backs it. */
 function tokenNote(t: TokenInfo) {
-  if (t.issuer) return `NEAR Intents ${t.underlyingSymbol}`;
+  if (t.issuer) return `Test ${t.underlyingSymbol}`;
   return t.underlyingSymbol === "XLM" ? "Stellar XLM" : `Test ${t.underlyingSymbol}`;
 }
 

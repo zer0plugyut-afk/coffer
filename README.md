@@ -1,6 +1,6 @@
 # Coffer (Wallet)
 
-Coffer (Wallet) is a confidential wallet for Stellar Testnet. It has five parts: a confidential personal wallet; a confidential M-of-N Safe with co-signers; private RFQ swaps with an auto-quoting market maker; Earn on Morpho, where private USDC deposits go into a Morpho vault on Ethereum Sepolia through NEAR Intents (via [Tidepool](https://www.usetidepool.tech), the testnet version of NEAR Intents); and an auditor view with selective disclosure. It is built on OpenZeppelin's Stellar confidential tokens: cXLM, cUSDC and cUSDT (backed by [Tidepool](https://www.usetidepool.tech) (NEAR Intents testnet) USDC and USDT), cEURC and cWBTC. Balances, payment amounts, swap amounts and Earn positions stay encrypted, while the Stellar network still checks every private action with a zero-knowledge proof made in the browser.
+Coffer (Wallet) is a confidential wallet for Stellar Testnet. It has five parts: a confidential personal wallet; a confidential M-of-N Safe with co-signers; private RFQ swaps with an auto-quoting market maker; native Stellar Earn on [Blend](https://www.blend.capital) and [DeFindex](https://www.defindex.io), where private cXLM deposits are batched directly into Stellar Testnet yield contracts; and an auditor view with selective disclosure. It is built on OpenZeppelin's Stellar confidential tokens: cXLM, cUSDC, cUSDT, cEURC and cWBTC. Balances, payment amounts, swap amounts and Earn positions stay encrypted, while the Stellar network still checks every private action with a zero-knowledge proof made in the browser.
 
 Coffer runs on **Stellar Testnet only**. All tokens are test tokens with no value.
 
@@ -137,7 +137,7 @@ Each swap shows a timeline: Posted, Quoted, Accepted, Settling, Settled (with th
 | Quote | Prices the request at the live `/api/prices` rate, raised to the taker's minimum when that is within 5% of the rate (otherwise it declines), makes the payment proof and posts the quote. Quotes arrive in about 3 to 5 seconds and are good for 10 minutes. |
 | Settle | As soon as the taker accepts, opens the taker's leg, checks it covers the request, and settles both legs in one transaction. |
 | Re-quote | When its balance changes (a settlement, merge or top-up makes open payment proofs stale) or a quote is about to run out, it quotes again. |
-| Top up | Once a minute, for tokens with no open quote: merges incoming funds, and when a private balance falls below 30% of its target (5,000 XLM, 50,000 USDC / USDT / EURC, 2 WBTC) it tops up from the Testnet faucets (Friendbot XLM through a throwaway account merged into the maker, NEAR Intents testnet USDC / USDT (via [Tidepool](https://www.usetidepool.tech), the testnet version of NEAR Intents) from the operator float, EURC / WBTC minted by the operator) and shields the funds. |
+| Top up | Once a minute, for tokens with no open quote: merges incoming funds, and when a private balance falls below 30% of its target (5,000 XLM, 50,000 USDC / USDT / EURC, 2 WBTC) it tops up from the Testnet faucets (Friendbot XLM through a throwaway account merged into the maker, test USDC / USDT from the operator float, EURC / WBTC minted by the operator) and shields the funds. |
 
 Test it on the live app with `node scripts/e2e-maker-bot.mjs [baseUrl] [sell] [buy] [amount]`: the test taker posts a request, and the script times the quote and the settlement.
 
@@ -152,48 +152,40 @@ The faucet in Add funds and on the Assets page gives test tokens in one click:
 | Token | Source | Amount |
 | --- | --- | --- |
 | XLM | Stellar Testnet Friendbot | 10,000 test XLM, once per new account |
-| USDC | NEAR Intents testnet USDC (via [Tidepool](https://www.usetidepool.tech), the testnet version of NEAR Intents), paid from Coffer's operator float | 10,000 test USDC |
+| USDC | Stellar Testnet USDC, paid from Coffer's operator float | 10,000 test USDC |
 | EURC | Coffer's operator mints | 10,000 test EURC |
-| USDT | NEAR Intents testnet USDT, paid from Coffer's operator float | 10,000 test USDT |
+| USDT | Stellar Testnet USDT, paid from Coffer's operator float | 10,000 test USDT |
 | WBTC | Coffer's operator mints | 1 test WBTC |
 
-Get test XLM first, because a new account needs XLM before it can hold the other test tokens. USDC and USDT are NEAR Intents testnet classic Stellar assets (`USDC:GDXABUSRHP4YA5CELHLNJQ4M3TX2BSJ6PEMDFCG2RA4PQLAQLRMFFQAN` and `USDT:GDXABUSRHP4YA5CELHLNJQ4M3TX2BSJ6PEMDFCG2RA4PQLAQLRMFFQAN`), the same ones NEAR Intents bridges to its USDC and USDT on Ethereum Sepolia, so the faucet first asks the wallet to add a trustline (one signature).
+Get test XLM first, because a new account needs XLM before it can hold the other test tokens. USDC and USDT are classic Stellar Testnet assets (`USDC:GDXABUSRHP4YA5CELHLNJQ4M3TX2BSJ6PEMDFCG2RA4PQLAQLRMFFQAN` and `USDT:GDXABUSRHP4YA5CELHLNJQ4M3TX2BSJ6PEMDFCG2RA4PQLAQLRMFFQAN`), so the faucet first asks the wallet to add a trustline (one signature).
 
-## Earn
+## Earn (Blend & DeFindex on Stellar Testnet)
 
-Earn interest on private USDC. Earn is in the personal wallet's sidebar at `/app/wallet/earn`. Coffer pools deposits into the **Coffer Earn USDC** vault, a [Morpho](https://morpho.org) VaultV2 on Ethereum Sepolia that lends to a Morpho Blue market. Each person's amount stays private; only batch totals are public. The design follows Zama's confidential-vault batcher.
+Earn yield on private `cXLM` natively on Stellar Testnet. Earn is in the personal wallet's sidebar at `/app/wallet/earn`. Coffer supports two live Stellar Testnet venues and pools deposits into batches per venue so each person's amount stays private and only batch totals touch the pool or vault:
+
+- **[Blend](https://www.blend.capital) Testnet V2 Pool** — [`CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF`](https://stellar.expert/explorer/testnet/contract/CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF)
+- **[DeFindex](https://www.defindex.io) XLM Yield Vault** — [`CCLV4H7WTLJQ7ATLHBBQV2WW3OINF3FOY5XZ7VPHZO7NH3D2ZS4GFSF6`](https://stellar.expert/explorer/testnet/contract/CCLV4H7WTLJQ7ATLHBBQV2WW3OINF3FOY5XZ7VPHZO7NH3D2ZS4GFSF6)
 
 | Step | Who | What happens |
 | --- | --- | --- |
-| Get USDC | You | Add NEAR Intents testnet USDC (via [Tidepool](https://www.usetidepool.tech), the testnet version of NEAR Intents) to your account (trustline), then claim 100 test USDC from the Earn faucet (`/api/earn/faucet`, once an hour per account). |
-| Make it private | You | Shield the USDC into Earn's private USDC (a confidential token made by Coffer's factory over NEAR Intents testnet USDC). |
-| Deposit | You | Send private USDC to the Earn batcher (`confidential_transfer`) and sign a request with a copy of the amount locked to your own viewing key. |
-| Batched | Batcher | Decrypts the payment it received, checks it came from you and adds it to the next batch. |
-| Unwrapped | Batcher | Withdraws the batch total from the private USDC (`withdraw`). |
-| Routing | Batcher | Routes the unwrapped batch through NEAR Intents from Stellar USDC to USDC on Ethereum Sepolia (about 60 seconds, about 0.26% fee). |
-| In vault | Batcher | Deposits the Sepolia USDC into the Morpho vault, mints the matching EARN shares, wraps them as cEARN and sends each person their part privately. |
+| Shield XLM | You | Claim test XLM from Friendbot, shield it into private `cXLM`, and merge to spendable. |
+| Deposit | You | Pick Blend or DeFindex and send private `cXLM` to the Earn batcher (`MIN_DEPOSIT = 1 cXLM`). |
+| Batched & Unwrapped | Batcher | Groups deposits per venue and unwraps only the batch total back to native XLM on Stellar Testnet. |
+| In vault | Batcher | Supplies native XLM directly into Blend Testnet V2 (`submit`) or deposits into DeFindex XLM Vault (`deposit`), mints matching `cEARN` shares, and sends each depositor their part privately. |
 
-Withdrawals run the other way: send cEARN shares to the batcher, then **Batched**, **Out of vault** (the batcher redeems the vault shares, repaying part of the test borrow first when the market lacks free USDC), **Bridging** (Sepolia USDC routed back to Stellar USDC through NEAR Intents) and **Back in wallet** (the batcher wraps the USDC and sends each person their part privately).
+Withdrawals run the reverse natively on Stellar Testnet: send private `cEARN` shares to the batcher for the venue you deposited into, then **Batched**, **Out of vault** (withdraws native XLM directly from Blend or DeFindex), and **Back in wallet** (wraps XLM into `cXLM` and sends each user their part privately).
 
-1 cEARN is 1 vault share (cEARN has 7 decimals, the vault's shares have 18). The batcher holds the vault shares on Sepolia for everyone.
+The Earn UI displays live Stellar protocol TVLs and 90-day TVL history from DefiLlama, live XLM USD pricing, and real on-chain Testnet pool/vault TVLs, APRs, and share prices via Coffer's cached `/api/earn` backend endpoint.
 
-**Page.** Vault stats (total assets, supply APY, utilization, share price), a share price and APY chart, your position decrypted in the browser, and each request's progress. The worker samples the vault every 10 minutes into SQLite (`earn_stats`). Requests are paginated, 8 per page.
-
-**Privacy.** Public: batch totals and the accounts that send to the batcher. Private: each person's deposit, withdrawal and balance. The batcher decrypts each payment it receives to split shares; `/api/earn` never returns those amounts, only the seals made to each user's own viewing key.
-
-**Yield.** The vault's market lends NEAR Intents testnet USDC against NEAR Intents testnet USDT (fixed 1:1 oracle, AdaptiveCurveIrm, 86% LLTV). A test borrower keeps utilization near 90%, so the vault earns real Morpho interest. When utilization drops below 85%, the batcher borrows against fresh test USDT to bring it back to 90%.
-
-| Earn piece | Address |
+| Contract / Account | Stellar Testnet Address |
 | --- | --- |
-| Earn batcher (Stellar) | `GBVHCN2DZKZJHQOX4YWM2OLLB7MIWYB4O3U3NORXSSV3WV2X37KS3B3S` |
-| cUSDC, also used by Earn (Stellar) | `CCZSS76R3KT3DFA7HX37L3UUMKVCB6OP4QPLVYPRVQNYVFGXU36MIDWE` |
-| NEAR Intents Testnet USDC (Stellar asset) | `USDC:GDXABUSRHP4YA5CELHLNJQ4M3TX2BSJ6PEMDFCG2RA4PQLAQLRMFFQAN` |
-| EARN share token / cEARN (Stellar) | `CAV32KDYSS3K2G6FBPPAAYNOBFF2JMN6G5QFSJXGDFK67KPS3DHVHPE3` / `CBG2YQMVDJBZLMCWU545GBYTBRVFWQL2BE2JUGIAWNRB7ZVU3ICP5HIT` |
-| Coffer Earn USDC vault (Sepolia) | `0x428c4a7b0f160e9334D4B8755bF49bD1f6753f8b` |
-| Morpho market adapter (Sepolia) | `0xD83E6927eB9Bb60fe8999Ff15B3187393f63ECcb` |
-| Morpho market id (Sepolia) | `0x09372ca465f71709e29e23436cc548c62c97b4bd2cc639ed8f8933ac3f8bafd9` |
-| Fixed price oracle (Sepolia) | `0xef5d9aa00eeE03f08D9D8b78326BEE61035fBAB1` |
-| Batcher wallet (Sepolia) | `0x9296301eF9025408f069DE71Fdcd8e80D8a30758` |
+| Blend Testnet V2 Pool | [`CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF`](https://stellar.expert/explorer/testnet/contract/CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF) |
+| DeFindex XLM Vault | [`CCLV4H7WTLJQ7ATLHBBQV2WW3OINF3FOY5XZ7VPHZO7NH3D2ZS4GFSF6`](https://stellar.expert/explorer/testnet/contract/CCLV4H7WTLJQ7ATLHBBQV2WW3OINF3FOY5XZ7VPHZO7NH3D2ZS4GFSF6) |
+| DeFindex Blend XLM Strategy | [`CDVLOSPJPQOTB6ZCWO5VSGTOLGMKTXSFWYTUP572GTPNOWX4F76X3HPM`](https://stellar.expert/explorer/testnet/contract/CDVLOSPJPQOTB6ZCWO5VSGTOLGMKTXSFWYTUP572GTPNOWX4F76X3HPM) |
+| Earn batcher (Stellar) | [`GBVHCN2DZKZJHQOX4YWM2OLLB7MIWYB4O3U3NORXSSV3WV2X37KS3B3S`](https://stellar.expert/explorer/testnet/account/GBVHCN2DZKZJHQOX4YWM2OLLB7MIWYB4O3U3NORXSSV3WV2X37KS3B3S) |
+| cXLM (private XLM) | [`CBR6SD575V3RXUXHEV6WRJLYHX6COT62DZVZO73D5GMQEZ7J72O726TN`](https://stellar.expert/explorer/testnet/contract/CBR6SD575V3RXUXHEV6WRJLYHX6COT62DZVZO73D5GMQEZ7J72O726TN) |
+| cEARN shares | [`CBG2YQMVDJBZLMCWU545GBYTBRVFWQL2BE2JUGIAWNRB7ZVU3ICP5HIT`](https://stellar.expert/explorer/testnet/contract/CBG2YQMVDJBZLMCWU545GBYTBRVFWQL2BE2JUGIAWNRB7ZVU3ICP5HIT) |
+
 
 ## How privacy works
 
@@ -253,7 +245,7 @@ Coffer uses plain names in the app. Each one matches a call on the OpenZeppelin 
 | `/api/activity` | GET | Closing time of each indexed transaction, for showing times in the viewer's time zone. |
 | `/api/tokens` | GET | Confidential tokens Coffer supports, each checked live on Testnet. |
 | `/api/prices` | GET | USD prices, 24-hour change and 7-day sparkline for the 5 tokens, cached about 60 seconds. |
-| `/api/faucet` | POST | Test XLM from Friendbot; NEAR Intents testnet USDC and USDT (via [Tidepool](https://www.usetidepool.tech), the testnet version of NEAR Intents) from Coffer's operator float (409 with `needsTrustline` until the account trusts the asset); or test EURC and WBTC minted by Coffer's operator. |
+| `/api/faucet` | POST | Test XLM from Friendbot; Stellar Testnet USDC and USDT from Coffer's operator float (409 with `needsTrustline` until the account trusts the asset); or test EURC and WBTC minted by Coffer's operator. |
 | `/api/safes` | GET | Safes on record; `?owner=G…` lists the Safes that account co-signs. |
 | `/api/safes` | POST | Records a newly deployed Safe, checks it on chain and registers its auditor ID. |
 | `/api/safes/[address]` | GET | One Safe's record (including the locked key vault) and its live on-chain co-signers and threshold. |
@@ -266,7 +258,7 @@ Coffer uses plain names in the app. Each one matches a call on the OpenZeppelin 
 | `/api/swaps/[id]` | POST | `quote` or `decline` (maker), `cancel` or `accept` (taker), and `settle` (maker submits the signed settlement). |
 | `/api/earn` | GET | Earn vault stats and history, recent batch totals and, with `?address=G…`, that account's Earn requests with their progress. Amounts are sealed. |
 | `/api/earn` | POST | Registers a private payment to the Earn batcher as a deposit or withdrawal, signed by the account. |
-| `/api/earn/faucet` | POST | 100 test USDC (NEAR Intents testnet USDC) from Coffer's operator, once an hour per account. |
+| `/api/earn/faucet` | POST | 100 test USDC (Stellar Testnet USDC) from Coffer's operator, once an hour per account. |
 | `/api/proofs` | POST | Saves a payment proof and returns its `/proof/…` link. |
 | `/api/proofs/[id]` | GET | One stored proof with its transaction details. |
 
@@ -323,7 +315,7 @@ Earn deposits are batched and decrypted on Stellar, routed through NEAR Intents 
 | VaultV2 factory | Morpho's factory that created the vault. | [`0xb3fE2D5f8Af90f194B01db546397058Fcebb85D1`](https://sepolia.etherscan.io/address/0xb3fE2D5f8Af90f194B01db546397058Fcebb85D1) |
 | Adapter factory | Morpho's factory that created the adapter. | [`0x5481f54CACdf0aECE9f71F2Bb2c0A8e44b2d5D81`](https://sepolia.etherscan.io/address/0x5481f54CACdf0aECE9f71F2Bb2c0A8e44b2d5D81) |
 | NEAR Intents testnet USDC | Loan token of the market and asset of the vault. | [`0x2e6AD9E6D59bB4585ea0E6762c3b637dde29DAD2`](https://sepolia.etherscan.io/address/0x2e6AD9E6D59bB4585ea0E6762c3b637dde29DAD2) |
-| NEAR Intents testnet USDT | Collateral token of the market. | [`0x650F12bA31777DE8Ded47287a8CC86bE737646fe`](https://sepolia.etherscan.io/address/0x650F12bA31777DE8Ded47287a8CC86bE737646fe) |
+| Stellar Testnet USDT | Collateral token of the market. | [`0x650F12bA31777DE8Ded47287a8CC86bE737646fe`](https://sepolia.etherscan.io/address/0x650F12bA31777DE8Ded47287a8CC86bE737646fe) |
 
 The Morpho market id is `0x09372ca465f71709e29e23436cc548c62c97b4bd2cc639ed8f8933ac3f8bafd9` (USDC loan, USDT collateral, 86% LLTV). The oracle was deployed in [this transaction](https://sepolia.etherscan.io/tx/0x5372f075fd58defdf01bb50d5e1794de12948d65f8ff8f612b2880fdcb285e4d), the market was created in [this one](https://sepolia.etherscan.io/tx/0x26d07edcf7bc1e75da551b863685326ade958ee1c0afad4a0ba9d3867c75fe3b), and the vault in [this one](https://sepolia.etherscan.io/tx/0xbe6acace4631863b4a112b04fbe64c31de1d96ffc314f9367aefa73ade5bc95a).
 
@@ -461,7 +453,7 @@ coffer/
 │   ├── earn-worker.mjs         # Earn batcher: batches, bridge, Morpho vault, payouts
 │   ├── maker-bot.mjs           # market maker bot: auto-quotes and auto-settles swaps
 │   ├── e2e-maker-bot.mjs       # live test of the maker bot (timings)
-│   ├── migrate-tidepool-tokens.mjs # moves cUSDC / cUSDT onto NEAR Intents testnet USDC / USDT (via [Tidepool](https://www.usetidepool.tech), the testnet version of NEAR Intents)
+│   ├── migrate-tidepool-tokens.mjs # moves cUSDC / cUSDT onto test USDC / USDT
 │   └── e2e-earn.mjs            # Earn end-to-end check
 ├── src/
 │   ├── app/
