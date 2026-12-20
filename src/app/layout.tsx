@@ -14,7 +14,6 @@ export const metadata: Metadata = {
   description: DESCRIPTION,
   openGraph: { title: "Coffer (Wallet)", description: DESCRIPTION, siteName: "Coffer (Wallet)", type: "website" },
   twitter: { card: "summary", title: "Coffer (Wallet)", description: DESCRIPTION },
-  icons: { icon: [{ url: "/favicon.svg", type: "image/svg+xml" }] },
 };
 export const viewport: Viewport = { themeColor: "#fcfcfd" };
 
