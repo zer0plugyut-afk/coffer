@@ -9,11 +9,21 @@ const THEME = `try{if(localStorage.getItem("coffer:theme")==="dark")document.doc
 
 const DESCRIPTION = "Coffer (Wallet): a confidential wallet on Stellar Testnet. Personal wallet, M-of-N Safe with co-signers, private RFQ swaps with an auto-quoting maker, native Stellar Earn on Blend and DeFindex, and auditor view with selective disclosure. Amounts stay encrypted.";
 
+const OG_ALT = "Coffer — Private wallet, shielded swaps & native vaults on Stellar";
+
 export const metadata: Metadata = {
   title: "Coffer (Wallet): a confidential wallet on Stellar",
   description: DESCRIPTION,
-  openGraph: { title: "Coffer (Wallet)", description: DESCRIPTION, siteName: "Coffer (Wallet)", type: "website" },
-  twitter: { card: "summary", title: "Coffer (Wallet)", description: DESCRIPTION },
+  metadataBase: new URL("https://coffer.up.railway.app"),
+  openGraph: {
+    title: "Coffer (Wallet)",
+    description: DESCRIPTION,
+    siteName: "Coffer (Wallet)",
+    type: "website",
+    url: "/",
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: OG_ALT, type: "image/png" }],
+  },
+  twitter: { card: "summary_large_image", title: "Coffer (Wallet)", description: DESCRIPTION, images: [{ url: "/og-image.png", alt: OG_ALT }] },
 };
 export const viewport: Viewport = { themeColor: "#fcfcfd" };
 
