@@ -98,6 +98,10 @@ export const accountUrl = (a: string) => `${NETWORK.explorer}/${a.startsWith("C"
 
 /* ───────────── Earn ───────────── */
 
+type EarnVenueConfig = {
+  name: string; subtitle: string; asset: string; url: string; llamaSlug: string; logo: string;
+  shareUnderlying: string; shareToken: string; shareSymbol: string;
+};
 type EarnDeployment = {
   batcher: string;
   usdcIssuer: string;
@@ -108,13 +112,34 @@ type EarnDeployment = {
   shareUnderlying: string;
   cEarn: string;
   venues: {
-    blend: { name: string; subtitle: string; pool: string; asset: string; url: string; llamaSlug: string; logo: string };
-    defindex: { name: string; subtitle: string; vault: string; strategy: string; asset: string; url: string; llamaSlug: string; logo: string };
+    blend: EarnVenueConfig & { pool: string };
+    defindex: EarnVenueConfig & { vault: string; strategy: string };
   };
 };
 /** Coffer Earn: private XLM batched directly into Blend and DeFindex on Stellar Testnet. */
 export const EARN = (deployment as unknown as { earn: EarnDeployment }).earn;
+export const EARN_SHARE_TOKENS: Record<"blend" | "defindex", TokenInfo> = {
+  blend: {
+    contract: EARN.venues.blend.shareToken,
+    symbol: EARN.venues.blend.shareSymbol,
+    name: "Blend Earn shares",
+    underlying: EARN.venues.blend.shareUnderlying,
+    underlyingSymbol: "BLEND",
+    decimals: DECIMALS,
+    factory: CONTRACTS.factory,
+  },
+  defindex: {
+    contract: EARN.venues.defindex.shareToken,
+    symbol: EARN.venues.defindex.shareSymbol,
+    name: "DeFindex Earn shares",
+    underlying: EARN.venues.defindex.shareUnderlying,
+    underlyingSymbol: "DFX",
+    decimals: DECIMALS,
+    factory: CONTRACTS.factory,
+  },
+};
 export const EARN_TOKENS: TokenInfo[] = [
   DEFAULT_TOKENS.find((t) => t.contract === EARN.cDeposit) ?? DEFAULT_TOKENS[0]!,
-  { contract: EARN.cEarn, symbol: "cEARN", name: "Earn shares", underlying: EARN.shareUnderlying, underlyingSymbol: "EARN", decimals: DECIMALS, factory: CONTRACTS.factory },
+  EARN_SHARE_TOKENS.blend,
+  EARN_SHARE_TOKENS.defindex,
 ];

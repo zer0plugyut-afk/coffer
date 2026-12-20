@@ -171,9 +171,9 @@ Earn yield on private `cXLM` natively on Stellar Testnet. Earn is in the persona
 | Shield XLM | You | Claim test XLM from Friendbot, shield it into private `cXLM`, and merge to spendable. |
 | Deposit | You | Pick Blend or DeFindex and send private `cXLM` to the Earn batcher (`MIN_DEPOSIT = 1 cXLM`). |
 | Batched & Unwrapped | Batcher | Groups deposits per venue and unwraps only the batch total back to native XLM on Stellar Testnet. |
-| In vault | Batcher | Supplies native XLM directly into Blend Testnet V2 (`submit`) or deposits into DeFindex XLM Vault (`deposit`), mints matching `cEARN` shares, and sends each depositor their part privately. |
+| In vault | Batcher | Supplies native XLM directly into Blend Testnet V2 (`submit`) or deposits into DeFindex XLM Vault (`deposit`), mints matching `cBLEND` (Blend) or `cDFX` (DeFindex) shares, and sends each depositor their part privately. |
 
-Withdrawals run the reverse natively on Stellar Testnet: send private `cEARN` shares to the batcher for the venue you deposited into, then **Batched**, **Out of vault** (withdraws native XLM directly from Blend or DeFindex), and **Back in wallet** (wraps XLM into `cXLM` and sends each user their part privately).
+Withdrawals run the reverse natively on Stellar Testnet: send private `cBLEND` or `cDFX` shares to the batcher for the venue you deposited into, then **Batched**, **Out of vault** (withdraws native XLM directly from Blend or DeFindex), and **Back in wallet** (wraps XLM into `cXLM` and sends each user their part privately).
 
 The Earn UI displays live Stellar protocol TVLs and 90-day TVL history from DefiLlama, live XLM USD pricing, and real on-chain Testnet pool/vault TVLs, APRs, and share prices via Coffer's cached `/api/earn` backend endpoint.
 
@@ -184,7 +184,8 @@ The Earn UI displays live Stellar protocol TVLs and 90-day TVL history from Defi
 | DeFindex Blend XLM Strategy | [`CDVLOSPJPQOTB6ZCWO5VSGTOLGMKTXSFWYTUP572GTPNOWX4F76X3HPM`](https://stellar.expert/explorer/testnet/contract/CDVLOSPJPQOTB6ZCWO5VSGTOLGMKTXSFWYTUP572GTPNOWX4F76X3HPM) |
 | Earn batcher (Stellar) | [`GBVHCN2DZKZJHQOX4YWM2OLLB7MIWYB4O3U3NORXSSV3WV2X37KS3B3S`](https://stellar.expert/explorer/testnet/account/GBVHCN2DZKZJHQOX4YWM2OLLB7MIWYB4O3U3NORXSSV3WV2X37KS3B3S) |
 | cXLM (private XLM) | [`CBR6SD575V3RXUXHEV6WRJLYHX6COT62DZVZO73D5GMQEZ7J72O726TN`](https://stellar.expert/explorer/testnet/contract/CBR6SD575V3RXUXHEV6WRJLYHX6COT62DZVZO73D5GMQEZ7J72O726TN) |
-| cEARN shares | [`CBG2YQMVDJBZLMCWU545GBYTBRVFWQL2BE2JUGIAWNRB7ZVU3ICP5HIT`](https://stellar.expert/explorer/testnet/contract/CBG2YQMVDJBZLMCWU545GBYTBRVFWQL2BE2JUGIAWNRB7ZVU3ICP5HIT) |
+| cBLEND shares (Blend) | [`CA5R5O6ZOFJYNZXX2SUAMDHVQHP7RNKRXC4FZUS6LOLJPVYIG5GQ22HI`](https://stellar.expert/explorer/testnet/contract/CA5R5O6ZOFJYNZXX2SUAMDHVQHP7RNKRXC4FZUS6LOLJPVYIG5GQ22HI) |
+| cDFX shares (DeFindex) | [`CDEGOJ63W3NVMDHIFHK5MJNOUZQBBZLPZDP4U4DE7MVG62MKGMFMXAVC`](https://stellar.expert/explorer/testnet/contract/CDEGOJ63W3NVMDHIFHK5MJNOUZQBBZLPZDP4U4DE7MVG62MKGMFMXAVC) |
 
 
 ## How privacy works
@@ -398,119 +399,3 @@ All are optional for local development; defaults point at public Stellar Testnet
 | `COFFER_MAKER_BOT` / `COFFER_EARN_WORKER` | Set to `off` to skip the maker bot or the Earn batcher. |
 | `COFFER_EARN_STELLAR_SECRET` | Secret key of the Earn batcher account on Stellar Testnet. Server secret. |
 | `COFFER_EARN_EVM_KEY` | Private key of the Earn batcher wallet on Ethereum Sepolia. Server secret. |
-| `SEPOLIA_RPC_URL` | Ethereum Sepolia RPC URL for the Earn batcher. Defaults to a public endpoint. |
-| `COFFER_DATA_DIR` | Folder for the SQLite database. Defaults to `/data` if it exists, otherwise `.data`. |
-| `COINGECKO_API_KEY` | CoinGecko Pro API key for prices. Without it the public CoinGecko API is used. |
-| `STELLAR_RPC_URL` | Stellar Testnet RPC URL. |
-| `STELLAR_HORIZON_URL` | Stellar Testnet Horizon URL. |
-
-The setup scripts `scripts/setup-testnet.mjs` and `scripts/deploy-test-tokens.mjs` also read `RPC_URL` and `SECRETS_FILE`. `scripts/e2e.mjs`, `scripts/e2e-safe.mjs` and `scripts/e2e-swap.mjs` run end-to-end checks on Testnet. `node scripts/e2e-swap.mjs [baseUrl]` runs a settled, a declined, a cancelled and an expired swap with two test wallets. `node scripts/e2e-earn.mjs [baseUrl]` runs a full Earn deposit and withdrawal with a test wallet. `scripts/setup-earn.mjs` sets up the Earn accounts and tokens once.
-
-## Deploying on Railway
-
-Coffer runs as a Node service on Railway.
-
-1. Create a Railway service from this repository.
-2. Mount a volume at `/data` so the SQLite database survives redeploys.
-3. Set `COFFER_OPERATOR_SECRET`, `COFFER_MAKER_ADDRESSES`, `COFFER_MAKER_SECRET`, `COFFER_MAKER_FROM_LEDGER`, `COFFER_EARN_STELLAR_SECRET`, `COFFER_EARN_EVM_KEY` and `SEPOLIA_RPC_URL` (and optionally `COINGECKO_API_KEY`) as service variables.
-4. Deploy with `railway up`.
-
-[`railway.json`](railway.json) starts the server with Node directly and gives it 15 seconds to drain on shutdown:
-
-```json
-{
-  "deploy": {
-    "startCommand": "node node_modules/next/dist/bin/next start",
-    "drainingSeconds": 15
-  }
-}
-```
-
-The Earn batcher (`scripts/earn-worker.mjs`) and the market maker bot (`scripts/maker-bot.mjs`, see Confidential swap) start the same way. The Earn batcher starts from [`src/instrumentation.ts`](src/instrumentation.ts) when the server boots, as its own Node process with the server's variables, and restarts 30 seconds after a crash. Its log lines start with `[earn]`. Set `COFFER_EARN_WORKER=off` to skip it, for example when you run the worker separately.
-
-## Project structure
-
-```
-coffer/
-├── contracts/
-│   ├── coffer-safe/            # M-of-N Safe smart account (Rust)
-│   ├── coffer-swap/            # swap settler (Rust)
-│   ├── coffer-test-token/      # SEP-41 mintable test token (Rust)
-│   ├── earn-evm/               # Earn on Ethereum Sepolia: FixedPriceOracle and Morpho vault deploy (Foundry)
-│   └── wasm/                   # prebuilt contract WASM
-├── public/
-│   ├── favicon.svg
-│   ├── tokens/                 # token logos
-│   └── wallets/                # wallet marks
-├── scripts/
-│   ├── vendor-bb.mjs           # copies the bb.js browser bundle into public/vendor/bb
-│   ├── setup-testnet.mjs       # Testnet setup
-│   ├── deploy-test-tokens.mjs  # deploys the test tokens
-│   ├── e2e.mjs                 # wallet end-to-end check
-│   ├── e2e-safe.mjs            # Safe end-to-end check
-│   ├── e2e-swap.mjs            # Swap end-to-end check
-│   ├── setup-earn.mjs          # one-time Earn setup (accounts, cEARN, Sepolia wallet)
-│   ├── earn-worker.mjs         # Earn batcher: batches, bridge, Morpho vault, payouts
-│   ├── maker-bot.mjs           # market maker bot: auto-quotes and auto-settles swaps
-│   ├── e2e-maker-bot.mjs       # live test of the maker bot (timings)
-│   ├── migrate-tidepool-tokens.mjs # moves cUSDC / cUSDT onto test USDC / USDT
-│   └── e2e-earn.mjs            # Earn end-to-end check
-├── src/
-│   ├── app/
-│   │   ├── api/                # server API routes
-│   │   ├── app/                # accounts, wallet and Safe pages
-│   │   ├── docs/               # docs pages
-│   │   ├── proof/[id]/         # payment proof receipt
-│   │   ├── view/[address]/     # read-only auditor view
-│   │   └── page.tsx            # landing page
-│   ├── components/             # UI components
-│   └── lib/
-│       ├── client/             # wallet engine, proving, Safes, signers, viewing keys
-│       ├── server/             # SQLite, indexer, chain access, Safes, proofs, prices
-│       ├── config.ts
-│       ├── deployment.json     # Testnet addresses
-│       ├── docs-nav.ts
-│       ├── safe-core.ts
-│       ├── swap-core.ts        # swap sealing, checks and signatures
-│       └── earn-core.ts        # Earn request types, steps and signatures
-├── package.json
-└── railway.json
-```
-
-## Docs
-
-The in-app docs have one page per topic:
-
-| Page | Path |
-| --- | --- |
-| Overview | [`/docs`](https://coffer-production-3f30a51f.up.railway.app/docs) |
-| Quick Start | [`/docs/getting-started`](https://coffer-production-3f30a51f.up.railway.app/docs/getting-started) |
-| Personal Confidential Wallet | [`/docs/personal-wallet`](https://coffer-production-3f30a51f.up.railway.app/docs/personal-wallet) |
-| Confidential Swap | [`/docs/swap`](https://coffer-production-3f30a51f.up.railway.app/docs/swap) |
-| Earn | [`/docs/earn`](https://coffer-production-3f30a51f.up.railway.app/docs/earn) |
-| Creating a Confidential Safe | [`/docs/confidential-safes`](https://coffer-production-3f30a51f.up.railway.app/docs/confidential-safes) |
-| Proposing, Co-Signing & Executing | [`/docs/co-signing-and-queue`](https://coffer-production-3f30a51f.up.railway.app/docs/co-signing-and-queue) |
-| Selective Disclosure Proofs | [`/docs/selective-disclosure`](https://coffer-production-3f30a51f.up.railway.app/docs/selective-disclosure) |
-| Auditor View | [`/docs/auditor-view`](https://coffer-production-3f30a51f.up.railway.app/docs/auditor-view) |
-| How Privacy Works | [`/docs/privacy-model`](https://coffer-production-3f30a51f.up.railway.app/docs/privacy-model) |
-| Stellar Testnet Contracts & Tokens | [`/docs/testnet-contracts`](https://coffer-production-3f30a51f.up.railway.app/docs/testnet-contracts) |
-| FAQ & Key Safety | [`/docs/faq`](https://coffer-production-3f30a51f.up.railway.app/docs/faq) |
-
-## Tech stack
-
-| Area | Technology |
-| --- | --- |
-| App | Next.js 16, React 19, TypeScript, Tailwind CSS 4 |
-| UI | Radix UI (dialog, dropdown menu, select), Phosphor icons, TanStack Query, qrcode.react |
-| Stellar | `@stellar/stellar-sdk`, Varial Wallet (`@stellar/varial-sdk`), Soroban |
-| Confidential tokens | OpenZeppelin stellar-confidential 0.8.0, `stellar-confidential-token-sdk`, bb.js (UltraHonk) |
-| Storage | SQLite (`node:sqlite`) |
-| Contracts | Rust, `soroban-sdk` 28 |
-| Hosting | Railway |
-
-## Credits
-
-- Confidential tokens, verifier, factory and auditor registry by OpenZeppelin (stellar-confidential).
-- Zero-knowledge proving with Noir and Barretenberg (UltraHonk).
-- Wallet signing with Varial Wallet.
-- Prices from CoinGecko.

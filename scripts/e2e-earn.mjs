@@ -51,7 +51,8 @@ async function makeUserAcct(token) {
 }
 
 const uXlm = await makeUserAcct(E.cDeposit);
-const uEarn = await makeUserAcct(E.cEarn);
+const uBlend = await makeUserAcct(E.venues.blend.shareToken);
+const uDfx = await makeUserAcct(E.venues.defindex.shareToken);
 await regProver.destroy();
 
 // Shield 25 XLM and merge
@@ -105,10 +106,10 @@ for (const r of depRows) console.log(r.venue, r.status, "payout:", r.payout, "pa
 const blendShares = BigInt(depRows.find(r => r.venue === "blend").payout) / 2n;
 const dfShares = BigInt(depRows.find(r => r.venue === "defindex").payout) / 2n;
 
-const blendRedPrivTx = await sendPriv(uEarn, E.batcher, blendShares);
-const idBlendRed = insertReq("blend", "redeem", blendRedPrivTx, blendShares, uEarn.keys);
-const dfRedPrivTx = await sendPriv(uEarn, E.batcher, dfShares);
-const idDfRed = insertReq("defindex", "redeem", dfRedPrivTx, dfShares, uEarn.keys);
+const blendRedPrivTx = await sendPriv(uBlend, E.batcher, blendShares);
+const idBlendRed = insertReq("blend", "redeem", blendRedPrivTx, blendShares, uBlend.keys);
+const dfRedPrivTx = await sendPriv(uDfx, E.batcher, dfShares);
+const idDfRed = insertReq("defindex", "redeem", dfRedPrivTx, dfShares, uDfx.keys);
 console.log("Submitted private redeems -> Blend:", blendRedPrivTx, "DeFindex:", dfRedPrivTx);
 
 runWorker();

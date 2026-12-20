@@ -61,11 +61,11 @@
     "depositAsset": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
     "cDeposit": "CBR6SD575V3RXUXHEV6WRJLYHX6COT62DZVZO73D5GMQEZ7J72O726TN",
     "batcher": "GBVHCN2DZKZJHQOX4YWM2OLLB7MIWYB4O3U3NORXSSV3WV2X37KS3B3S",
-    "shareUnderlying": "CAV32KDYSS3K2G6FBPPAAYNOBFF2JMN6G5QFSJXGDFK67KPS3DHVHPE3",
+    "shareUnderlying": "CBCBTEOTAWKVWZP5YRI3FSQLYFRKWJ35PNVVM743IGWMDVHOT5VCMNGJ",
     "shareUnderlyingTx": "abff263ff1e1667e3a398cd4e2a0a741bf524c7e5c4f7054903efdea442dab01",
-    "cEarn": "CBG2YQMVDJBZLMCWU545GBYTBRVFWQL2BE2JUGIAWNRB7ZVU3ICP5HIT",
+    "cEarn": "CA5R5O6ZOFJYNZXX2SUAMDHVQHP7RNKRXC4FZUS6LOLJPVYIG5GQ22HI",
     "cEarnTx": "0644fccc09dea8bebc6aebbe2c838b0d2542f143a247562a038925118dad81d6",
-    "fromLedger": 6258875,
+    "fromLedger": 6352723,
     "venues": {
       "blend": {
         "name": "Blend",
@@ -74,7 +74,12 @@
         "asset": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
         "url": "https://www.blend.capital",
         "llamaSlug": "blend-pools-v2",
-        "logo": "/brand/blend.webp"
+        "logo": "/brand/blend.webp",
+        "shareUnderlying": "CBCBTEOTAWKVWZP5YRI3FSQLYFRKWJ35PNVVM743IGWMDVHOT5VCMNGJ",
+        "shareUnderlyingTx": "6ac2e6775459df9046951b5b6ba910c0b767e5e1508a90f06b33e5ba1ab7d694",
+        "shareToken": "CA5R5O6ZOFJYNZXX2SUAMDHVQHP7RNKRXC4FZUS6LOLJPVYIG5GQ22HI",
+        "shareTokenTx": "27d737c5e7ecff3d9e257e5a85a276b66e6bbf0cc4c99320b3c5a8ec7ef5f926",
+        "shareSymbol": "cBLEND"
       },
       "defindex": {
         "name": "DeFindex",
@@ -84,7 +89,12 @@
         "asset": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
         "url": "https://www.defindex.io",
         "llamaSlug": "defindex",
-        "logo": "/brand/defindex.webp"
+        "logo": "/brand/defindex.webp",
+        "shareUnderlying": "CD3W32CSM3WGXXI6AX7TK7RK56OT6HFRSSCP6RCQTWGYHV4WY52VWTTR",
+        "shareUnderlyingTx": "9aecdb172c5123328a28d938b74d00f03f25f767f559e42eaf17382fdfb3290b",
+        "shareToken": "CDEGOJ63W3NVMDHIFHK5MJNOUZQBBZLPZDP4U4DE7MVG62MKGMFMXAVC",
+        "shareTokenTx": "be1cf5e32708f0d1596b3557f6ee03e1af1f0e3aca86f5c0698dad715e2dc94c",
+        "shareSymbol": "cDFX"
       }
     }
   }

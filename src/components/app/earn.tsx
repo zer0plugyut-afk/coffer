@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { EARN_TOKENS, fmtAmount, parseAmount, short, txUrl } from "@/lib/config";
+import { EARN_SHARE_TOKENS, EARN_TOKENS, fmtAmount, parseAmount, short, txUrl } from "@/lib/config";
 import { friendlyError } from "@/lib/client/engine";
 import { fetchEarn, openAmount, submitEarn } from "@/lib/client/earn";
 import { useAccountInfo, usePrivateView, useSession } from "@/lib/client/session";
@@ -12,7 +12,8 @@ import { Icon, type IconName } from "../kite/icons";
 import { Badge, Button, Card, Empty, PageTitle, Pager, Segmented, StatusNote, usePaged } from "../kite/ui";
 import { TokenLogo } from "./token-ui";
 
-const [XLM_T, EARN_T] = EARN_TOKENS as [(typeof EARN_TOKENS)[number], (typeof EARN_TOKENS)[number]];
+const XLM_T = EARN_TOKENS[0]!;
+const shareTokenFor = (v: EarnVenue) => EARN_SHARE_TOKENS[v];
 
 const fmtCompactUsd = (n: number | null | undefined) => {
   if (n === null || n === undefined || !Number.isFinite(n)) return "—";
@@ -52,10 +53,11 @@ export function EarnView({ subject }: { subject: string }) {
   const [venueId, setVenueId] = useState<EarnVenue>("blend");
   const [help, setHelp] = useState(false);
 
-  const unlocked = !!wallets[XLM_T.contract] && !!wallets[EARN_T.contract];
+  const shareT = shareTokenFor(venueId);
+  const unlocked = !!wallets[XLM_T.contract] && !!wallets[shareT.contract];
   const unlockEarn = async () => {
     await unlockToken(XLM_T.contract);
-    await unlockToken(EARN_T.contract);
+    await unlockToken(shareT.contract);
   };
   useEffect(() => {
     if (signer?.kind === "burner" && !unlocked) void unlockEarn();
@@ -151,14 +153,14 @@ export function EarnView({ subject }: { subject: string }) {
           icon="gauge"
           label="Share price"
           value={venue?.sharePriceXlm ? venue.sharePriceXlm.toFixed(4) + " XLM" : "—"}
-          sub={venue?.sharePriceXlm && venue?.xlmPriceUsd ? fmtCompactUsd(venue.sharePriceXlm * venue.xlmPriceUsd) + " / cEARN" : undefined}
+          sub={venue?.sharePriceXlm && venue?.xlmPriceUsd ? fmtCompactUsd(venue.sharePriceXlm * venue.xlmPriceUsd) + " / " + shareT.symbol : undefined}
         />
       </div>
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
         <ActionCard subject={subject} venueId={venueId} venue={venue} unlocked={unlocked} unlocking={unlocking} onUnlock={unlockEarn} />
         <div className="grid min-w-0 gap-6">
-          <Position venue={venue} unlocked={unlocked} />
+          <Position venueId={venueId} venue={venue} unlocked={unlocked} />
           <HistoryChart venue={venue} />
         </div>
       </div>
@@ -173,8 +175,8 @@ export function EarnView({ subject }: { subject: string }) {
             { label: "Shield XLM into private cXLM", state: "done", detail: "Use test XLM from Friendbot and shield it into private cXLM. Your private balance stays hidden on Stellar." },
             { label: "Choose Blend or DeFindex", state: "done", detail: "Send private cXLM to Earn for either the Blend Testnet V2 lending pool or the DeFindex XLM yield vault. Nobody can see your amount." },
             { label: "Batched & supplied natively on Stellar", state: "done", detail: "Earn groups deposits into a batch, unwraps only the batch total, and supplies it directly into the Blend pool or DeFindex vault on Stellar Testnet." },
-            { label: "Receive private cEARN shares", state: "done", detail: "Earn sends you private cEARN shares representing your part of the position. Your share balance stays encrypted." },
-            { label: "Withdraw any time", state: "done", detail: "Send your cEARN shares back for the venue you used. Earn withdraws XLM directly from Blend or DeFindex, wraps it into cXLM, and sends it back privately." },
+            { label: "Receive private cEARN shares", state: "done", detail: "Earn sends you private cBLEND (Blend) or cDFX (DeFindex) shares representing your part of the position. Your share balance stays encrypted." },
+            { label: "Withdraw any time", state: "done", detail: "Send your cBLEND or cDFX shares back for the venue you used. Earn withdraws XLM directly from Blend or DeFindex, wraps it into cXLM, and sends it back privately." },
           ]}
         />
         <p className="mt-4 text-[13px] leading-5 text-muted">
@@ -198,8 +200,9 @@ function Stat({ icon, label, value, sub, tone }: { icon: IconName; label: string
 
 /* ───────────── Position ───────────── */
 
-function Position({ venue, unlocked }: { venue?: EarnVenueStats; unlocked: boolean }) {
-  const shares = usePrivateView(EARN_T.contract).data;
+function Position({ venueId, venue, unlocked }: { venueId: EarnVenue; venue?: EarnVenueStats; unlocked: boolean }) {
+  const shareT = shareTokenFor(venueId);
+  const shares = usePrivateView(shareT.contract).data;
   const xlm = usePrivateView(XLM_T.contract).data;
   const total = shares ? shares.spendable + shares.pending : null;
   const estXlm = total !== null && venue?.sharePriceXlm ? (Number(total) / 1e7) * venue.sharePriceXlm : null;
@@ -211,7 +214,7 @@ function Position({ venue, unlocked }: { venue?: EarnVenueStats; unlocked: boole
         <span className="inline-flex items-center gap-1.5 text-[12px] text-muted"><Icon name="lock" size={14} />Read on this device</span>
       </div>
       {!unlocked ? (
-        <p className="mt-3 text-[14px] text-muted">Unlock Earn to see your private XLM and cEARN shares.</p>
+        <p className="mt-3 text-[14px] text-muted">Unlock Earn to see your private cXLM and {shareT.symbol} shares.</p>
       ) : (
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
           <Figure
@@ -221,7 +224,7 @@ function Position({ venue, unlocked }: { venue?: EarnVenueStats; unlocked: boole
           />
           <Figure
             label="Shares"
-            value={total === null ? "…" : fmtAmount(total) + " cEARN"}
+            value={total === null ? "…" : fmtAmount(total) + " " + shareT.symbol}
             sub={shares && shares.pending > 0n ? fmtAmount(shares.pending) + " arriving" : undefined}
           />
           <Figure
@@ -340,7 +343,7 @@ function ActionCard({
       <div className="mt-5">
         {!unlocked ? (
           <div>
-            <p className="text-[14px] leading-6 text-muted">Unlock Earn to use your private cXLM and cEARN shares. Your wallet asks for a signature once for each.</p>
+            <p className="text-[14px] leading-6 text-muted">Unlock Earn to use your private cXLM and {shareTokenFor(venueId).symbol} shares. Your wallet asks for a signature once for each.</p>
             <Button variant="dark" className="mt-4 w-full" icon="unlock" loading={unlocking} onClick={() => void onUnlock()}>Unlock Earn</Button>
           </div>
         ) : mode === "Deposit" ? (
@@ -388,13 +391,14 @@ function Check({ done, label, children }: { done: boolean; label: string; childr
 function DepositFlow({ subject, venueId, venue }: { subject: string; venueId: EarnVenue; venue?: EarnVenueStats }) {
   const { signer, wallets } = useSession();
   const acct = useAccountInfo(subject);
+  const shareT = shareTokenFor(venueId);
   const pv = usePrivateView(XLM_T.contract).data;
-  const sv = usePrivateView(EARN_T.contract).data;
+  const sv = usePrivateView(shareT.contract).data;
   const [step, setStep] = useState(0);
   const [wrapAmt, setWrapAmt] = useState("");
   const [amt, setAmt] = useState("");
   const { busy, err, ok, run } = useRun();
-  const w = wallets[XLM_T.contract], sw = wallets[EARN_T.contract];
+  const w = wallets[XLM_T.contract], sw = wallets[shareT.contract];
   const funded = !!acct.data?.funded;
   const xlmBal = acct.data?.balances.find((b) => b.code === "XLM");
   const pub = xlmBal ? BigInt(xlmBal.amount) : 0n;
@@ -431,8 +435,8 @@ function DepositFlow({ subject, venueId, venue }: { subject: string; venueId: Ea
                 </Check>
               )}
               {sv && !sv.registered && (
-                <Check done={false} label="Set up private cEARN shares">
-                  <Button size="sm" loading={busy === "regs"} disabled={!sw} onClick={() => void run("regs", async () => { await sw!.register(); return "Private cEARN shares are ready."; })}>Set up</Button>
+                <Check done={false} label={"Set up private " + shareT.symbol + " shares"}>
+                  <Button size="sm" loading={busy === "regs"} disabled={!sw} onClick={() => void run("regs", async () => { await sw!.register(); return `Private ${shareT.symbol} shares are ready.`; })}>Set up</Button>
                 </Check>
               )}
             </ul>
@@ -470,8 +474,8 @@ function DepositFlow({ subject, venueId, venue }: { subject: string; venueId: Ea
           <>
             {sv && !sv.registered && (
               <ul className="space-y-2">
-                <Check done={false} label="Set up private cEARN shares">
-                  <Button size="sm" loading={busy === "regs"} disabled={!sw} onClick={() => void run("regs", async () => { await sw!.register(); return "Private cEARN shares are ready."; })}>Set up</Button>
+                <Check done={false} label={"Set up private " + shareT.symbol + " shares"}>
+                  <Button size="sm" loading={busy === "regs"} disabled={!sw} onClick={() => void run("regs", async () => { await sw!.register(); return `Private ${shareT.symbol} shares are ready.`; })}>Set up</Button>
                 </Check>
               </ul>
             )}
@@ -485,7 +489,7 @@ function DepositFlow({ subject, venueId, venue }: { subject: string; venueId: Ea
             />
             <div className="flex items-center justify-between text-[13px] text-muted tabular-nums">
               <span>Estimated shares</span>
-              <span>{estShares ? estShares.toLocaleString("en-US", { maximumFractionDigits: 4 }) + " cEARN" : "—"}</span>
+              <span>{estShares ? estShares.toLocaleString("en-US", { maximumFractionDigits: 4 }) + " " + shareT.symbol : "—"}</span>
             </div>
             {amount && amount < MIN_DEPOSIT && <p className="text-[12px] text-muted">Minimum deposit is 1 cXLM.</p>}
             <Button
@@ -515,10 +519,11 @@ function DepositFlow({ subject, venueId, venue }: { subject: string; venueId: Ea
 
 function WithdrawFlow({ venueId, venue }: { venueId: EarnVenue; venue?: EarnVenueStats }) {
   const { signer, wallets } = useSession();
-  const sv = usePrivateView(EARN_T.contract).data;
+  const shareT = shareTokenFor(venueId);
+  const sv = usePrivateView(shareT.contract).data;
   const [amt, setAmt] = useState("");
   const { busy, err, ok, run } = useRun();
-  const sw = wallets[EARN_T.contract];
+  const sw = wallets[shareT.contract];
   const amount = parseAmount(amt);
   const estXlm = amount && venue?.sharePriceXlm ? (Number(amount) / 1e7) * venue.sharePriceXlm : null;
   const venueName = venue?.name ?? (venueId === "blend" ? "Blend" : "DeFindex");
@@ -527,16 +532,16 @@ function WithdrawFlow({ venueId, venue }: { venueId: EarnVenue; venue?: EarnVenu
     <div className="space-y-4">
       {sv && sv.pending > 0n && (
         <div className="flex items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3 ring-1 ring-inset ring-ink/[0.06]">
-          <span className="truncate text-[13px] tabular-nums">{fmtAmount(sv.pending)} cEARN arriving</span>
+          <span className="truncate text-[13px] tabular-nums">{fmtAmount(sv.pending)} {shareT.symbol} arriving</span>
           <Button size="sm" loading={busy === "merge"} disabled={!sw} onClick={() => void run("merge", async () => { await sw!.merge(); return "Shares merged into your balance."; })}>Merge</Button>
         </div>
       )}
       <AmountWell
         label={`Withdraw from ${venueName}`}
-        suffix="cEARN"
+        suffix={shareT.symbol}
         value={amt}
         onChange={setAmt}
-        hint={sv ? "Available: " + fmtAmount(sv.spendable) + " cEARN" : "…"}
+        hint={sv ? "Available: " + fmtAmount(sv.spendable) + " " + shareT.symbol : "…"}
         max={sv ? () => setAmt(toInput(sv.spendable)) : undefined}
       />
       <div className="flex items-center justify-between text-[13px] text-muted tabular-nums">
@@ -586,19 +591,20 @@ function Requests({ requests }: { requests: EarnRequest[] }) {
             {paged.rows.map((r) => {
               const stepIdx = Math.max(0, EARN_STEPS[r.kind].findIndex((s) => s.s === r.status));
               const done = r.status === "in_vault" || r.status === "done";
-              const amt = openAmount(wallets[r.kind === "deposit" ? XLM_T.contract : EARN_T.contract], r.seal);
+              const rShare = shareTokenFor(r.venue);
+              const amt = openAmount(wallets[r.kind === "deposit" ? XLM_T.contract : rShare.contract], r.seal);
               const venueLabel = r.venue === "defindex" ? "DeFindex" : "Blend";
               return (
                 <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5">
                   <div className="flex min-w-0 items-center gap-3">
-                    <TokenLogo symbol={r.kind === "deposit" ? "XLM" : "cEARN"} size={28} />
+                    <TokenLogo symbol={r.kind === "deposit" ? "XLM" : rShare.symbol} size={28} />
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 text-[14px]">
                         <span className="font-medium">{r.kind === "deposit" ? "Deposit" : "Withdraw"}</span>
                         <Badge tone="neutral">{venueLabel}</Badge>
                         {amt !== null && (
                           <span className="tabular-nums text-muted">
-                            {fmtAmount(amt)} {r.kind === "deposit" ? "cXLM" : "cEARN"}
+                            {fmtAmount(amt)} {r.kind === "deposit" ? "cXLM" : rShare.symbol}
                           </span>
                         )}
                       </div>
@@ -609,11 +615,8 @@ function Requests({ requests }: { requests: EarnRequest[] }) {
                     {r.status === "rejected" ? (
                       <Badge tone="red">Rejected</Badge>
                     ) : (
-                      <div className="w-32">
+                      <div className="w-64 sm:w-72">
                         <ProgressBars stages={EARN_STEPS[r.kind].map((st, idx) => ({ label: st.label, state: done || idx < stepIdx ? "done" : idx === stepIdx ? "now" : "wait" }))} />
-                        <div className="mt-1 text-right text-[11px] text-muted">
-                          {done ? (r.kind === "deposit" ? "In vault" : "Back in wallet") : (EARN_STEPS[r.kind][stepIdx]?.label ?? "Queued")}
-                        </div>
                       </div>
                     )}
                     <Button size="sm" onClick={() => setOpen(r)}>Details</Button>
@@ -645,14 +648,15 @@ function TxA({ tx }: { tx: string }) {
 function RequestDetail({ r }: { r: EarnRequest }) {
   const { wallets } = useSession();
   const venueLabel = r.venue === "defindex" ? "DeFindex XLM Vault" : "Blend Testnet V2 Pool";
-  const inAmt = openAmount(wallets[r.kind === "deposit" ? XLM_T.contract : EARN_T.contract], r.seal);
-  const outAmt = openAmount(wallets[r.kind === "deposit" ? EARN_T.contract : XLM_T.contract], r.payoutSeal);
+  const rShare = shareTokenFor(r.venue);
+  const inAmt = openAmount(wallets[r.kind === "deposit" ? XLM_T.contract : rShare.contract], r.seal);
+  const outAmt = openAmount(wallets[r.kind === "deposit" ? rShare.contract : XLM_T.contract], r.payoutSeal);
   const stepMap = new Map<string, EarnStep>(r.steps.map((s) => [s.s, s]));
   const details: Record<string, string> = {
     batched: "Grouped into a batch so only the batch total becomes public.",
     unwrapped: "Batch total unwrapped to native XLM on Stellar Testnet.",
     out_of_vault: `Withdrawn from ${venueLabel} on Stellar Testnet.`,
-    in_vault: `Supplied into ${venueLabel} on Stellar Testnet. Your private cEARN shares were sent.`,
+    in_vault: `Supplied into ${venueLabel} on Stellar Testnet. Your private ${rShare.symbol} shares were sent.`,
     done: "Private cXLM is back in your wallet.",
   };
 
@@ -673,8 +677,8 @@ function RequestDetail({ r }: { r: EarnRequest }) {
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2">
-        <Figure label="Sent" value={inAmt !== null ? `${fmtAmount(inAmt)} ${r.kind === "deposit" ? "cXLM" : "cEARN"}` : "Private"} sub={r.txHash ? short(r.txHash, 6) : undefined} />
-        <Figure label="Received" value={outAmt !== null ? `${fmtAmount(outAmt)} ${r.kind === "deposit" ? "cEARN" : "cXLM"}` : (r.payoutTx ? "Private" : "Pending")} sub={r.payoutTx ? short(r.payoutTx, 6) : undefined} />
+        <Figure label="Sent" value={inAmt !== null ? `${fmtAmount(inAmt)} ${r.kind === "deposit" ? "cXLM" : rShare.symbol}` : "Private"} sub={r.txHash ? short(r.txHash, 6) : undefined} />
+        <Figure label="Received" value={outAmt !== null ? `${fmtAmount(outAmt)} ${r.kind === "deposit" ? rShare.symbol : "cXLM"}` : (r.payoutTx ? "Private" : "Pending")} sub={r.payoutTx ? short(r.payoutTx, 6) : undefined} />
       </div>
       <LiveSteps steps={list} />
       {r.note && <StatusNote tone="err">{r.note}</StatusNote>}

@@ -93,9 +93,15 @@ async function ensureRegistered(A, label) {
 }
 
 const cXLM = account(E.cDeposit);
-const cEARN = account(E.cEarn);
+const cBLEND = account(E.venues.blend.shareToken);
+const cDFX = account(E.venues.defindex.shareToken);
+const shareAcct = (venue) => (venue === "defindex" ? cDFX : cBLEND);
+const shareUnderlyingOf = (venue) => (venue === "defindex" ? E.venues.defindex.shareUnderlying : E.venues.blend.shareUnderlying);
 await ensureRegistered(cXLM, "cXLM");
-await ensureRegistered(cEARN, "cEARN");
+await ensureRegistered(cBLEND, "cBLEND");
+await ensureRegistered(cDFX, "cDFX");
+db.prepare("DELETE FROM earn_requests WHERE steps LIKE '%0x%' OR created_at < 1797786000000").run();
+db.prepare("DELETE FROM earn_batches WHERE data LIKE '%0x%' OR created_at < 1797786000000").run();
 
 async function sync(A) {
   try { return await A.engine.sync(); } catch (e) { if (e instanceof StateDivergedError && e.report?.spendableOk) return A.engine.current(); throw e; }
@@ -248,7 +254,7 @@ async function defindexWithdraw(cEarnShares) {
 /* ───── Batch state machine ───── */
 async function verifySubmitted() {
   for (const r of reqs("status = 'submitted'")) {
-    const A = r.kind === "deposit" ? cXLM : cEARN;
+    const A = r.kind === "deposit" ? cXLM : shareAcct(r.venue);
     const amt = await incoming(A, r.tx_hash, r.user);
     if (amt === undefined) continue;
     if (amt === null || amt <= 0n) { stepReq(r.id, "rejected", { note: "Transfer not found on Stellar Testnet" }); continue; }
@@ -296,20 +302,21 @@ async function depositBatch(b) {
     }
     const shares = BigInt(d.shares);
     if (!d.mintTx) {
-      const m = await sorobanCall(E.shareUnderlying, "mint", [new Address(ME).toScVal(), nativeToScVal(shares, { type: "i128" })]);
+      const m = await sorobanCall(shareUnderlyingOf(b.venue), "mint", [new Address(ME).toScVal(), nativeToScVal(shares, { type: "i128" })]);
       d.mintTx = m.hash;
       saveBatch(b);
     }
     if (!d.wrapTx) {
-      d.wrapTx = (await submitDeposit(cEARN.client, signer, ME, ME, shares)).hash;
+      d.wrapTx = (await submitDeposit(shareAcct(b.venue).client, signer, ME, ME, shares)).hash;
       saveBatch(b);
     }
     const rows = reqs("batch_id = ?", b.id);
     for (const r of rows) {
       if (r.payout_tx) continue;
       const v = (shares * BigInt(r.amount)) / total;
-      const pvk = (await cEARN.client.confidentialBalance(r.user)).viewingPublicKey;
-      const h = await sendPrivate(cEARN, r.user, v);
+      const S = shareAcct(b.venue);
+      const pvk = (await S.client.confidentialBalance(r.user)).viewingPublicKey;
+      const h = await sendPrivate(S, r.user, v);
       db.prepare("UPDATE earn_requests SET payout = ?, payout_seal = ?, payout_tx = ? WHERE id = ?").run(v.toString(), JSON.stringify(seal(pvk, v)), h, r.id);
       stepReq(r.id, "in_vault", { tx: d.vaultTx });
     }
@@ -321,7 +328,7 @@ async function depositBatch(b) {
 async function redeemBatch(b) {
   const d = b.data, total = BigInt(b.total);
   if (b.status === "batched") {
-    if (!d.unwrapTx) { d.unwrapTx = await unwrap(cEARN, total); saveBatch(b); }
+    if (!d.unwrapTx) { d.unwrapTx = await unwrap(shareAcct(b.venue), total); saveBatch(b); }
     if (!d.vaultTx) {
       const r = b.venue === "defindex" ? await defindexWithdraw(total) : await blendWithdraw(total);
       d.vaultTx = r.hash;

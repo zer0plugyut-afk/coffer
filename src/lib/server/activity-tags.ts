@@ -46,7 +46,7 @@ export function tagEvents(address: string, events: IndexedEvent[]): (IndexedEven
     let k = earn.get(e.txHash);
     // Fallback on the contract involved: private sends to or from the Earn batcher.
     if (!k && EARN?.batcher && (e.to === EARN.batcher || e.from === EARN.batcher)) {
-      const shares = e.contract === EARN.cEarn;
+      const shares = e.contract === EARN.cEarn || e.contract === EARN.venues.blend.shareToken || e.contract === EARN.venues.defindex.shareToken;
       k = e.to === EARN.batcher ? (shares ? "earn_withdraw" : "earn_deposit") : shares ? "earn_deposit" : "earn_withdraw";
     }
     return k ? { ...e, tag: { kind: k } } : e;

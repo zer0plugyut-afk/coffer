@@ -4,7 +4,7 @@
 
 Coffer (Wallet) is a confidential wallet for Stellar Testnet. It has five parts: a confidential personal wallet; a confidential M-of-N Safe with co-signers; private RFQ swaps with an auto-quoting market maker; native Stellar Earn, where private cXLM deposits are batched directly into Blend Testnet V2 and DeFindex XLM Vault on Stellar Testnet; and an auditor view with selective disclosure. Balances, payment amounts, swap amounts and Earn positions stay encrypted; the Stellar network checks every private action with a zero-knowledge proof made in the browser. Stellar Testnet only; all tokens are test tokens with no value.
 
-Tokens: cXLM, cUSDC, cUSDT, cEURC, cWBTC, cEARN.
+Tokens: cXLM, cUSDC, cUSDT, cEURC, cWBTC, cBLEND, cDFX.
 
 ## Docs
 

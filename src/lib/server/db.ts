@@ -60,6 +60,13 @@ export function db(): DatabaseSync {
   if (!erCols.includes("venue")) d.exec("ALTER TABLE earn_requests ADD COLUMN venue TEXT NOT NULL DEFAULT 'blend'");
   const ebCols = (d.prepare("PRAGMA table_info(earn_batches)").all() as { name: string }[]).map((c) => c.name);
   if (!ebCols.includes("venue")) d.exec("ALTER TABLE earn_batches ADD COLUMN venue TEXT NOT NULL DEFAULT 'blend'");
+  // One-time cleanup: purge pre-migration Morpho/Sepolia rows (before Dec 20, 2026 17:00 UTC or containing 0x EVM hashes)
+  const cleaned = d.prepare("SELECT v FROM meta WHERE k = 'earn_cleanup_v2'").get() as { v: string } | undefined;
+  if (!cleaned) {
+    d.prepare("DELETE FROM earn_requests WHERE steps LIKE '%0x%' OR created_at < 1797786000000").run();
+    d.prepare("DELETE FROM earn_batches WHERE data LIKE '%0x%' OR created_at < 1797786000000").run();
+    d.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('earn_cleanup_v2', ?)").run(String(Date.now()));
+  }
   const ins = d.prepare(
     "INSERT OR IGNORE INTO tokens (contract, symbol, name, underlying, underlying_symbol, decimals, factory, added_at) VALUES (?,?,?,?,?,?,?,?)",
   );

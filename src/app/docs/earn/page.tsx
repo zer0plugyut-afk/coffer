@@ -13,14 +13,14 @@ export default function Page() {
       <p>
         <B>Earn</B> puts private <B>cXLM</B> to work natively on Stellar Testnet. Choose between{" "}
         <A href={EARN.venues.blend.url}>Blend</A> (the Testnet V2 lending pool) and{" "}
-        <A href={EARN.venues.defindex.url}>DeFindex</A> (the XLM yield vault). Coffer pools deposits into batches so your personal amount stays private and only batch totals touch the pool or vault. You hold your part as private <B>cEARN</B> shares. Earn is in the sidebar of your personal wallet.
+        <A href={EARN.venues.defindex.url}>DeFindex</A> (the XLM yield vault). Coffer pools deposits into batches so your personal amount stays private and only batch totals touch the pool or vault. You hold your part as private <B>cBLEND</B> (Blend) or <B>cDFX</B> (DeFindex) shares. Earn is in the sidebar of your personal wallet.
       </p>
 
       <H2>Get started</H2>
       <Table
         head={["Step", "What you do"]}
         rows={[
-          ["1. Shield XLM", "Claim free test XLM from Friendbot if needed, set up private cXLM and cEARN shares once, then shield XLM into private cXLM and merge it to spendable."],
+          ["1. Shield XLM", "Claim free test XLM from Friendbot if needed, set up private cXLM and cBLEND / cDFX shares once, then shield XLM into private cXLM and merge it to spendable."],
           ["2. Pick a venue", "Select Blend or DeFindex at the top of the Earn page. Both cards show live Stellar TVL from DefiLlama, live Testnet pool TVL priced in USD, and direct contract links."],
           ["3. Deposit", "Enter how much cXLM to deposit (minimum 1 cXLM) and confirm. Your private payment goes to Coffer's Earn batcher."],
         ]}
@@ -31,12 +31,12 @@ export default function Page() {
       <UL>
         <li><B>Batched</B>: Earn verified your private cXLM transfer and grouped it into the next batch for your chosen venue.</li>
         <li><B>Unwrapped</B>: Earn unwrapped only the batch total back to native XLM on Stellar Testnet.</li>
-        <li><B>In vault</B>: Earn supplied the native XLM directly into the Blend Testnet V2 pool or deposited it into the DeFindex XLM vault, then sent you your private cEARN shares.</li>
+        <li><B>In vault</B>: Earn supplied the native XLM directly into the Blend Testnet V2 pool or deposited it into the DeFindex XLM vault, then sent you your private cBLEND or cDFX shares.</li>
       </UL>
 
       <H3>Withdrawing</H3>
       <p>
-        Switch to <B>Withdraw</B>, pick the venue you deposited into, and enter how many <B>cEARN</B> shares to redeem. The steps run natively on Stellar in reverse: <B>Batched</B>, <B>Out of vault</B>, and <B>Back in wallet</B>. Your returned cXLM arrives as a pending private balance; merge it to spend.
+        Switch to <B>Withdraw</B>, pick the venue you deposited into, and enter how many <B>cBLEND</B> or <B>cDFX</B> shares to redeem. The steps run natively on Stellar in reverse: <B>Batched</B>, <B>Out of vault</B>, and <B>Back in wallet</B>. Your returned cXLM arrives as a pending private balance; merge it to spend.
       </p>
 
       <H2>The numbers on the page</H2>
@@ -46,9 +46,9 @@ export default function Page() {
           ["Stellar TVL", "Live protocol TVL on Stellar from DefiLlama for Blend and DeFindex."],
           ["Testnet Pool TVL", "Real on-chain XLM held in the Blend Testnet V2 XLM reserve or DeFindex XLM vault, priced in USD at the live XLM price."],
           ["Supply APR & Utilization", "Live on-chain interest rate and reserve utilization read directly from Blend Testnet V2 on Stellar."],
-          ["Share price", "Live XLM per cEARN share for the selected venue."],
+          ["Share price", "Live XLM per cBLEND or cDFX share for the selected venue."],
           ["History chart", "Real 90-day Stellar TVL history from DefiLlama for the selected venue."],
-          ["Your position", "Your private cEARN shares and cXLM balance, decrypted locally on your device."],
+          ["Your position", "Your private cBLEND or cDFX shares and cXLM balance, decrypted locally on your device."],
         ]}
       />
 
@@ -79,7 +79,8 @@ export default function Page() {
           ["DeFindex Blend XLM Strategy", <AddrCopy key="ds" value={EARN.venues.defindex.strategy} />],
           ["Earn batcher", <AddrCopy key="b" value={EARN.batcher} />],
           ["cXLM (private XLM)", <AddrCopy key="x" value={EARN.cDeposit} />],
-          ["cEARN shares", <AddrCopy key="e" value={EARN.cEarn} />],
+          ["cBLEND shares (Blend)", <AddrCopy key="eb" value={EARN.venues.blend.shareToken} />],
+          ["cDFX shares (DeFindex)", <AddrCopy key="ed" value={EARN.venues.defindex.shareToken} />],
         ]}
       />
     </DocPage>
