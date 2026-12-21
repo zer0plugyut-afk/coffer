@@ -536,12 +536,12 @@ function Home({ ws, subject }: { ws: Workspace; subject: string }) {
                     {pendingTokens.map((t) => (
                       <div key={t.contract} className="flex items-center gap-2.5">
                         <TokenLogo symbol={t.symbol} size={24} />
-                        <Sealed id={`pending:${t.symbol}`} value={fmtAmount(views![t.contract]!.pending)} unit={t.symbol} />
+                        <Sealed id={t.contract === BORROW_USDC_TOKEN.contract ? "pending:circle-usdc" : `pending:${t.symbol}`} value={fmtAmount(views![t.contract]!.pending)} unit={t.symbol} />
                       </div>
                     ))}
                   </div>
                   <p className="mt-2 text-[13px] leading-5 text-muted">Merge these funds to make them spendable.</p>
-                  <Button variant="dark" size="sm" icon="merge" className="mt-4" onClick={() => tx.start("merge")}>Merge pending</Button>
+                  <Button variant="dark" size="sm" icon="merge" className="mt-4" onClick={() => tx.start("merge", pendingTokens[0]?.contract)}>Merge pending</Button>
                 </>
               ) : (
                 <p className="text-[14px] leading-5 text-muted">Nothing waiting. Shielded funds and private payments you receive show up here.</p>

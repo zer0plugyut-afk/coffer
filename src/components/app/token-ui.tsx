@@ -1,7 +1,7 @@
 "use client";
 
 import { Lock } from "@phosphor-icons/react";
-import { DEFAULT_TOKENS, tokenLogo, type TokenInfo } from "@/lib/config";
+import { BORROW_USDC_TOKEN, DEFAULT_TOKENS, tokenLogo, type TokenInfo } from "@/lib/config";
 import { KiteSelect } from "../kite/select";
 
 /** Official token logo stored in /public/tokens, with a small lock badge for the confidential version. */
@@ -38,6 +38,9 @@ export function TokenPicker({ value, onChange, side = "confidential", tokens = D
               <TokenLogo symbol={sym} size={22} />
               <span>{sym}</span>
               {sym !== tokenName(t) && <span className="text-[12px] text-muted">{tokenName(t)}</span>}
+              {t.contract === BORROW_USDC_TOKEN.contract && (
+                <span className="rounded-full bg-well px-1.5 py-0.5 text-[11px] leading-none text-muted ring-1 ring-inset ring-ink/[0.06]">Borrow</span>
+              )}
             </span>
           ),
         };

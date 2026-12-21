@@ -2,12 +2,12 @@
 import { addTrustline } from "@/lib/client/earn";
 
 import { QRCodeSVG } from "qrcode.react";
-import { useEffect, useState } from "react";
-import { DEFAULT_TOKENS, fmtAmount, isC, isG, parseAmount, tokenByContract, type TokenInfo } from "@/lib/config";
+import { useEffect, useRef, useState } from "react";
+import { BORROW_USDC_TOKEN, DEFAULT_TOKENS, fmtAmount, isC, isG, parseAmount, tokenByContract, type TokenInfo } from "@/lib/config";
 import { TokenLogo, TokenPicker } from "./token-ui";
 import { friendlyError, sendPublicXlm, type Phase } from "@/lib/client/engine";
 import type { CofferWallet } from "@/lib/client/engine";
-import { useAccountInfo, usePrivateView, useProposals, useRefreshAll, useSafe, useSafePrivateView, useSession } from "@/lib/client/session";
+import { useAccountInfo, usePrivateView, usePrivateViews, useProposals, useRefreshAll, useSafe, useSafePrivateView, useSession } from "@/lib/client/session";
 import { fundSafePublic, shieldIntoSafe, type SafeSession } from "@/lib/client/safe";
 import type { Action } from "@/lib/client/engine";
 import { UnlockSafe } from "./safe-ui";
@@ -17,6 +17,12 @@ import { Button, StatusNote } from "../kite/ui";
 import { CopyButton, PersonAvatar, TxLink } from "./bits";
 import { ConnectButton } from "./connect";
 import { useWorkspace } from "./shell";
+
+
+/** Wallet token pickers include Circle Testnet cUSDC (the Borrow token), deduped by contract. Safes keep the default list. */
+export const WALLET_TX_TOKENS: TokenInfo[] = [...DEFAULT_TOKENS, ...(BORROW_USDC_TOKEN ? [BORROW_USDC_TOKEN] : [])].filter(
+  (t, i, all) => all.findIndex((x) => x.contract === t.contract) === i,
+);
 
 export type TxKind = "send" | "shield" | "unshield" | "merge" | "public-send" | "fund";
 
@@ -47,10 +53,35 @@ export function NewTxButton({ compact }: { compact?: boolean }) {
 }
 
 export function TxModal({ open, onOpenChange, kind, setKind, initialToken }: { open: boolean; onOpenChange: (o: boolean) => void; kind: TxKind | null; setKind: (k: TxKind | null) => void; initialToken?: string | null }) {
+  const ws = useWorkspace();
+  const walletViews = usePrivateViews();
+  const choices = ws?.kind === "safe" ? DEFAULT_TOKENS : WALLET_TX_TOKENS;
   const [token, setToken] = useState(DEFAULT_TOKENS[0]!.contract);
+  const picked = useRef(false);
+  const choose = (t: string) => {
+    picked.current = true;
+    setToken(t);
+  };
   useEffect(() => {
-    if (open && initialToken) setToken(initialToken);
+    if (!open) {
+      picked.current = false;
+      return;
+    }
+    picked.current = false;
+    if (initialToken && choices.some((t) => t.contract === initialToken)) {
+      picked.current = true;
+      setToken(initialToken);
+      return;
+    }
+    setToken(DEFAULT_TOKENS[0]!.contract);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialToken, kind]);
+  // Opening Merge pending without a token starts on the first token that actually has funds waiting, Circle Testnet cUSDC included.
+  useEffect(() => {
+    if (!open || picked.current || initialToken || kind !== "merge" || ws?.kind === "safe") return;
+    const pending = WALLET_TX_TOKENS.find((t) => (walletViews.data?.[t.contract]?.pending ?? 0n) > 0n);
+    if (pending) setToken(pending.contract);
+  }, [open, initialToken, kind, walletViews.data, ws?.kind]);
   return (
     <Modal open={open} onOpenChange={onOpenChange} title={kind ? META[kind].title : "New transaction"}>
       {kind ? (
@@ -58,7 +89,7 @@ export function TxModal({ open, onOpenChange, kind, setKind, initialToken }: { o
           <button type="button" onClick={() => setKind(null)} className="-mt-1 mb-4 inline-flex cursor-pointer items-center gap-1 text-[13px] text-muted hover:text-ink">
             <Icon name="arrow-left" size={13} /> All actions
           </button>
-          <Flow kind={kind} close={() => onOpenChange(false)} token={token} setToken={setToken} />
+          <Flow kind={kind} close={() => onOpenChange(false)} token={token} setToken={choose} />
         </>
       ) : (
         <Picker onPick={setKind} />
@@ -135,10 +166,10 @@ function stepsFor(proof: boolean, phase: Run["phase"], failed: boolean, hash?: s
 /** Gates every flow: connected → funded → (private) unlocked → set up. */
 type TokenPick = { token: string; setToken: (t: string) => void };
 
-function TokenField({ token, setToken, side = "confidential" }: TokenPick & { side?: "confidential" | "public" }) {
+function TokenField({ token, setToken, side = "confidential", tokens }: TokenPick & { side?: "confidential" | "public"; tokens?: TokenInfo[] }) {
   return (
     <Field label="Token">
-      <TokenPicker value={token} onChange={setToken} side={side} />
+      <TokenPicker value={token} onChange={setToken} side={side} tokens={tokens} />
     </Field>
   );
 }
@@ -161,7 +192,7 @@ function WalletFlow({ kind, close, token, setToken }: { kind: TxKind; close: () 
   if (!signer) return <Gate text="Connect a wallet to continue." action={<ConnectButton />} />;
   if (acct.isLoading) return <p className="text-[14px] text-muted">Checking your account…</p>;
   if (acct.data && !acct.data.funded) return <Gate text="This account has no test XLM yet. Add some first." action={<FundButton />} />;
-  const picker = <div className="mb-4"><TokenField token={token} setToken={setToken} side={pick} /></div>;
+  const picker = <div className="mb-4"><TokenField token={token} setToken={setToken} side={pick} tokens={WALLET_TX_TOKENS} /></div>;
   if (kind === "shield") {
     const reg = acct.data?.confidential.find((c) => c.token === token)?.registered;
     if (reg === undefined) return <div>{picker}<p className="text-[14px] text-muted">Checking your private {t.symbol} balance…</p></div>;
@@ -387,9 +418,41 @@ function ShieldFlow({ close, token }: { close: () => void; token: string }) {
   const [amt, setAmt] = useState("");
   const { run, go, busy } = useRun();
   const amount = parseAmount(amt);
-  const pub = BigInt(acct.data?.balances.find((b) => b.code === u)?.amount ?? "0");
+  const circle = t.contract === BORROW_USDC_TOKEN.contract;
+  const held = circle
+    ? acct.data?.balances.find((b) => b.code === "USDC" && b.issuer === t.issuer)
+    : acct.data?.balances.find((b) => b.code === u);
+  const pub = BigInt(held?.amount ?? "0");
+  const refresh = useRefreshAll();
+  const [trustBusy, setTrustBusy] = useState(false);
+  const [trustErr, setTrustErr] = useState<string | null>(null);
+  const needsTrustline = circle && !!acct.data && !held;
   const room = u === "XLM" ? (pub > 30_000_000n ? pub - 30_000_000n : 0n) : pub; // keep 3 XLM for reserves and fees
   if (run.phase === "done" && run.hash) return <Done hash={run.hash} text={`Shielded ${amt} ${u}. It's in your pending balance; merge it to spend.`} close={close} />;
+  if (needsTrustline) {
+    return (
+      <div className="space-y-4">
+        <p className="text-[14px] leading-5 text-ink/70">Add the Circle Testnet USDC trustline first so your account can hold and shield this USDC.</p>
+        {trustErr && <StatusNote tone="err">{trustErr}</StatusNote>}
+        <Button
+          variant="dark"
+          className="w-full"
+          loading={trustBusy}
+          onClick={() => {
+            if (!signer || !t.issuer) return;
+            setTrustBusy(true);
+            setTrustErr(null);
+            void addTrustline(signer, "USDC", t.issuer)
+              .then(() => refresh())
+              .catch((e) => setTrustErr(friendlyError(e)))
+              .finally(() => setTrustBusy(false));
+          }}
+        >
+          Add Circle USDC trustline
+        </Button>
+      </div>
+    );
+  }
   return (
     <fieldset disabled={busy} className="space-y-4">
       <AmountWell label="Amount to shield" value={amt} onChange={setAmt} suffix={<span className="text-[14px] text-ink/60">{u}</span>} hint={`Public ${u} available: ${fmtAmount(room)}`} max={() => setAmt(fmtAmount(room, 7, 7).replace(/,/g, ""))} />
