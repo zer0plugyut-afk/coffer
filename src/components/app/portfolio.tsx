@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useQuery } from "@tanstack/react-query";
-import { DEFAULT_TOKENS, tokenByContract, type TokenInfo } from "@/lib/config";
+import { BORROW_USDC_TOKEN, DEFAULT_TOKENS, tokenByContract, type TokenInfo } from "@/lib/config";
 import { useAccountInfo, useSession } from "@/lib/client/session";
 import { Icon, type IconName } from "../kite/icons";
 import { Card } from "../kite/ui";
@@ -127,9 +127,14 @@ export function PortfolioCard({ ws, subject, priv }: { ws: Workspace; subject: s
   const { view, revealed } = useSession();
   const acct = useAccountInfo(subject);
   const prices = usePrices().data?.prices;
-  const publicParts = acct.data ? DEFAULT_TOKENS.map((t) => ({ token: t, units: BigInt(acct.data!.balances.find((b) => b.code === t.underlyingSymbol && !b.issuer)?.amount ?? "0") })) : null;
+  const allTokens = ws.kind === "wallet" ? [...DEFAULT_TOKENS, BORROW_USDC_TOKEN] : DEFAULT_TOKENS;
+  const publicParts = acct.data ? allTokens.map((t) => {
+    const isCircle = t.contract === BORROW_USDC_TOKEN.contract;
+    const b = isCircle ? acct.data!.balances.find((x) => x.code === "USDC" && x.issuer === t.issuer) : acct.data!.balances.find((x) => x.code === t.underlyingSymbol && !x.issuer);
+    return { token: t, units: BigInt(b?.amount ?? "0") };
+  }) : null;
   const views = priv.views;
-  const privateParts = priv.unlocked && views ? DEFAULT_TOKENS.map((t) => { const v = views[t.contract]; return { token: t, units: v?.registered ? v.spendable + v.pending : 0n }; }) : null;
+  const privateParts = priv.unlocked && views ? allTokens.map((t) => { const v = views[t.contract]; return { token: t, units: v?.registered ? v.spendable + v.pending : 0n }; }) : null;
   const pub = publicParts ? sum(publicParts, prices) : null;
   const prv = privateParts ? sum(privateParts, prices) : null;
   const both = pub && prv ? { usd: pub.usd + prv.usd, prev: pub.prev !== null && prv.prev !== null ? pub.prev + prv.prev : null } : null;

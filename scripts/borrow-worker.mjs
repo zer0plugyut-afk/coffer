@@ -122,12 +122,17 @@ async function unwrap(A, amount) {
 }
 
 async function wrapAndSend(A, to, amount) {
-  await submitDeposit(A.client, signer, ME, ME, amount);
-  await mergeIfNeeded(A);
-  const sp = await A.engine.spendableForProof();
-  if (sp.v < amount) throw new Error(`batcher spendable (${sp.v}) too low to send ${amount}`);
   const rec = await A.client.confidentialBalance(to);
-  if (!rec) throw new Error("recipient not registered on confidential token");
+  if (!rec) throw new Error("Set up Circle cUSDC in Assets or Borrow to receive your encrypted loan");
+  await mergeIfNeeded(A);
+  let sp = await A.engine.spendableForProof();
+  if (sp.v < amount) {
+    const need = amount - sp.v;
+    await submitDeposit(A.client, signer, ME, ME, need);
+    await mergeIfNeeded(A);
+    sp = await A.engine.spendableForProof();
+  }
+  if (sp.v < amount) throw new Error(`batcher spendable (${sp.v}) too low to send ${amount}`);
   const me = await A.client.confidentialBalance(ME);
   const [kAudS, kAudR] = await Promise.all([A.client.auditorKey(me.auditorId), A.client.auditorKey(rec.auditorId)]);
   const w = buildTransferWitness({ keys: A.keys, v: sp.v, r: sp.r, amount, pvkB: rec.viewingPublicKey, kAudR, kAudS });

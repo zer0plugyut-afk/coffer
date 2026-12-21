@@ -1,4 +1,4 @@
-import { isC, isG } from "@/lib/config";
+import { BORROW_USDC_TOKEN, isC, isG } from "@/lib/config";
 import { confidentialAccount, horizonAccount, sacBalance } from "@/lib/server/chain";
 import { db } from "@/lib/server/db";
 import { tagEvents } from "@/lib/server/activity-tags";
@@ -16,9 +16,10 @@ export async function GET(_req: Request, ctx: { params: Promise<{ address: strin
   if (!isG(address) && !isC(address)) return Response.json({ error: "Not a Stellar address" }, { status: 400 });
   await ensureIndexed();
   const tokens = db().prepare("SELECT contract, symbol, underlying FROM tokens").all() as { contract: string; symbol: string; underlying: string }[];
+  const confTokens = tokens.some((t) => t.contract === BORROW_USDC_TOKEN.contract) ? tokens : [...tokens, { contract: BORROW_USDC_TOKEN.contract, symbol: BORROW_USDC_TOKEN.symbol, underlying: BORROW_USDC_TOKEN.underlying }];
   const [acct, conf, xlm] = await Promise.all([
     isG(address) ? horizonAccount(address).catch(() => null) : Promise.resolve(null),
-    Promise.all(tokens.map(async (t) => ({ token: t.contract, symbol: t.symbol, account: await confidentialAccount(t.contract, address).catch(() => null) }))),
+    Promise.all(confTokens.map(async (t) => ({ token: t.contract, symbol: t.symbol, account: await confidentialAccount(t.contract, address).catch(() => null) }))),
     isC(address) ? sacBalance(tokens.find((t) => t.symbol === "cXLM")!.underlying, address).catch(() => null) : Promise.resolve(null),
   ]);
   const balances: { code: string; issuer: string | null; amount: string }[] = acct ? acct.balances : xlm !== null ? [{ code: "XLM", issuer: null, amount: xlm.toString() }] : [];

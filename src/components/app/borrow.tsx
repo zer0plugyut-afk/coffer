@@ -294,6 +294,7 @@ function OpenLoanCard({
   const colWallet = wallets[colToken.contract];
   const debtWallet = wallets[debtToken.contract];
   const colView = usePrivateView(colToken.contract);
+  const debtView = usePrivateView(debtToken.contract);
   const colSpendable = colView.data?.spendable ?? 0n;
   const colPending = colView.data?.pending ?? 0n;
 
@@ -356,6 +357,10 @@ function OpenLoanCard({
     setErr(null);
     setOk(null);
     try {
+      if (!debtView.data?.registered) {
+        setPhase(`Setting up ${debtToken.symbol} to receive your loan…`);
+        await debtWallet.register();
+      }
       await openBorrowLoan({
         signer,
         collateralWallet: colWallet,
@@ -797,6 +802,30 @@ function LoanDetailModal({
   onTopUp: () => void;
   onRepay: () => void;
 }) {
+  const qc = useQueryClient();
+  const { wallets, unlockToken } = useSession();
+  const [regBusy, setRegBusy] = useState(false);
+  const [regMsg, setRegMsg] = useState<string | null>(null);
+  const debtTok = tokenFor(loan.debtAsset);
+  const debtView = usePrivateView(debtTok.contract);
+  const needsDebtSetup = loan.status === "pending" && debtView.data && !debtView.data.registered;
+  const setupDebtToken = async () => {
+    setRegBusy(true);
+    setRegMsg(null);
+    try {
+      const w = wallets[debtTok.contract] ?? (await unlockToken(debtTok.contract));
+      if (w) {
+        await w.register();
+        setRegMsg(`${debtTok.symbol} is now set up! Your encrypted loan will be delivered automatically in ~10 seconds.`);
+        await qc.invalidateQueries({ queryKey: ["private"] });
+        await qc.invalidateQueries({ queryKey: ["borrow"] });
+      }
+    } catch (e) {
+      setRegMsg(friendlyError(e));
+    } finally {
+      setRegBusy(false);
+    }
+  };
   const venueLabel = loan.venue === "xoxno" ? "XOXNO Lending" : "Blend Testnet V2b";
   const isClosed = loan.status === "closed" || loan.status === "rejected";
   const openEv = loan.events.find((e) => e.kind === "open");
@@ -879,6 +908,15 @@ function LoanDetailModal({
             </Badge>
           </div>
           <LiveSteps steps={steps} />
+          {needsDebtSetup && (
+            <div className="mt-3 rounded-xl bg-surface p-3 ring-1 ring-inset ring-ink/[0.08]">
+              <div className="text-[12px] text-ink">Set up your private <strong className="font-medium">{debtTok.symbol}</strong> balance so Coffer can deliver your encrypted loan.</div>
+              <Button size="sm" variant="primary" icon="shield" className="mt-2" disabled={regBusy} onClick={() => void setupDebtToken()}>
+                {regBusy ? `Setting up ${debtTok.symbol}…` : `Set up ${debtTok.symbol} now`}
+              </Button>
+            </div>
+          )}
+          {regMsg && <StatusNote tone="ok" className="mt-2">{regMsg}</StatusNote>}
         </div>
 
         {/* Position summary */}

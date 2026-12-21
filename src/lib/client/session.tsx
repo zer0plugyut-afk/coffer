@@ -218,7 +218,7 @@ function SessionProvider({ children }: { children: ReactNode }) {
 
   // A test key unlocks on its own: no prompts needed.
   useEffect(() => {
-    if (signer?.kind === "burner") for (const t of DEFAULT_TOKENS) if (!walletsRef.current[t.contract] && !unlockRef.current[t.contract]) void unlockToken(t.contract);
+    if (signer?.kind === "burner") for (const t of [...DEFAULT_TOKENS, ...BORROW_TOKENS]) if (!walletsRef.current[t.contract] && !unlockRef.current[t.contract]) void unlockToken(t.contract);
   }, [signer, wallets, unlockToken]);
 
   const value = useMemo<Session>(
