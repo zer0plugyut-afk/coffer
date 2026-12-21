@@ -679,17 +679,17 @@ function LoansSection({
         </div>
       ) : (
         <>
-          <div className="mt-4 overflow-x-auto">
-            <div className="min-w-[780px] divide-y divide-ink/[0.06]">
-              {/* Header */}
-              <div className="grid grid-cols-12 items-center gap-3 pb-2.5 text-[12px] text-muted">
-                <div className="col-span-2">Venue & Pair</div>
-                <div className="col-span-3">Collateral → Debt</div>
-                <div className="col-span-1 text-right">LTV</div>
-                <div className="col-span-1 text-right">Health</div>
-                <div className="col-span-2 text-right">Liquidation price</div>
-                <div className="col-span-1 text-center">Status</div>
-                <div className="col-span-2 text-right">Actions</div>
+          <div className="@container mt-4">
+            <div className="divide-y divide-ink/[0.06]">
+              {/* Header (wide card only; narrow cards show inline labels) */}
+              <div className={`hidden items-center gap-x-3 px-2 pb-2.5 text-[12px] text-muted @min-[900px]:grid @min-[900px]:grid-cols-[minmax(0,1.2fr)_minmax(0,2.3fr)_minmax(0,0.55fr)_minmax(0,0.6fr)_minmax(0,1.05fr)_minmax(0,0.85fr)_auto]`}>
+                <div>Venue & Pair</div>
+                <div>Collateral → Debt</div>
+                <div className="text-right">LTV</div>
+                <div className="text-right">Health</div>
+                <div className="text-right">Liquidation price</div>
+                <div className="text-center">Status</div>
+                <div className="min-w-[132px] text-right">Actions</div>
               </div>
 
               {items.map((l) => {
@@ -703,18 +703,18 @@ function LoansSection({
                     tabIndex={0}
                     onClick={() => onSelect(l)}
                     onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(l); } }}
-                    className="grid cursor-pointer grid-cols-12 items-center gap-3 rounded-2xl px-2 py-3 -mx-2 text-[13px] transition-colors hover:bg-well/65"
+                    className={`grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-2xl px-2 py-3 text-[13px] transition-colors hover:bg-well/65 @min-[900px]:grid-cols-[minmax(0,1.2fr)_minmax(0,2.3fr)_minmax(0,0.55fr)_minmax(0,0.6fr)_minmax(0,1.05fr)_minmax(0,0.85fr)_auto] @min-[900px]:gap-y-0`}
                   >
-                    <div className="col-span-2 flex items-center gap-2.5">
+                    <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-2.5">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={logo} alt={venueLabel} className="h-7 w-7 shrink-0 rounded-full object-cover ring-1 ring-ink/10" />
                       <div className="min-w-0">
                         <div className="truncate font-medium">{venueLabel}</div>
-                        <div className="text-[11px] text-muted">c{l.collateralAsset} → c{l.debtAsset}</div>
+                        <div className="truncate text-[11px] text-muted">c{l.collateralAsset} → c{l.debtAsset}</div>
                       </div>
                     </div>
 
-                    <div className="col-span-3 tabular-nums">
+                    <div className="col-span-2 col-start-1 row-start-2 min-w-0 tabular-nums @min-[900px]:col-span-1 @min-[900px]:col-start-2 @min-[900px]:row-start-1">
                       <div className="font-medium">
                         {fmtAmount(BigInt(l.collateralAmount))} c{l.collateralAsset}
                         <span className="mx-1.5 text-muted">→</span>
@@ -725,28 +725,35 @@ function LoansSection({
                       </div>
                     </div>
 
-                    <div className="col-span-1 text-right font-medium tabular-nums">
-                      {fmtPct(l.ltvPct, 1)}
-                    </div>
-
-                    <div className="col-span-1 text-right">
-                      <Badge tone={isClosed ? "neutral" : hfTone(l.healthFactor)}>
-                        {l.healthFactor > 99 ? "∞" : l.healthFactor.toFixed(2)}
-                      </Badge>
-                    </div>
-
-                    <div className="col-span-2 text-right tabular-nums">
-                      <div className="font-medium text-ink">
-                        {l.liquidationPriceUsd ? fmtPrice(l.liquidationPriceUsd) : "—"}
+                    <div className="col-span-2 col-start-1 row-start-3 flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1.5 @min-[900px]:contents">
+                      <div className="flex min-w-0 items-center gap-1.5 tabular-nums @min-[900px]:col-start-3 @min-[900px]:row-start-1 @min-[900px]:justify-end">
+                        <span className="text-[11px] text-muted @min-[900px]:hidden">LTV</span>
+                        <span className="font-medium">{fmtPct(l.ltvPct, 1)}</span>
                       </div>
-                      {l.liquidationDirection && (
-                        <div className="text-[11px] text-muted">
-                          XLM {l.liquidationDirection === "above" ? "above" : "below"}
+
+                      <div className="flex min-w-0 items-center gap-1.5 @min-[900px]:col-start-4 @min-[900px]:row-start-1 @min-[900px]:justify-end">
+                        <span className="text-[11px] text-muted @min-[900px]:hidden">Health</span>
+                        <Badge tone={isClosed ? "neutral" : hfTone(l.healthFactor)}>
+                          {l.healthFactor > 99 ? "∞" : l.healthFactor.toFixed(2)}
+                        </Badge>
+                      </div>
+
+                      <div className="flex min-w-0 items-center gap-1.5 tabular-nums @min-[900px]:col-start-5 @min-[900px]:row-start-1 @min-[900px]:block @min-[900px]:text-right">
+                        <span className="text-[11px] text-muted @min-[900px]:hidden">Liq. price</span>
+                        <div>
+                          <div className="font-medium text-ink">
+                            {l.liquidationPriceUsd ? fmtPrice(l.liquidationPriceUsd) : "—"}
+                          </div>
+                          {l.liquidationDirection && (
+                            <div className="text-[11px] text-muted">
+                              XLM {l.liquidationDirection === "above" ? "above" : "below"}
+                            </div>
+                          )}
                         </div>
-                      )}
+                      </div>
                     </div>
 
-                    <div className="col-span-1 text-center">
+                    <div className="col-start-2 row-start-2 flex justify-end @min-[900px]:col-start-6 @min-[900px]:row-start-1 @min-[900px]:justify-center">
                       <Badge
                         tone={
                           l.status === "active"
@@ -762,7 +769,7 @@ function LoansSection({
                       </Badge>
                     </div>
 
-                    <div className="col-span-2 flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+                    <div className="col-start-2 row-start-1 flex items-center justify-end gap-1.5 @min-[900px]:col-start-7 @min-[900px]:min-w-[132px]" onClick={(e) => e.stopPropagation()}>
                       {!isClosed ? (
                         <>
                           <Button size="sm" onClick={() => onTopUp(l)}>Top up</Button>
