@@ -1,5 +1,6 @@
 import "server-only";
 import { Address, scValToNative, type xdr } from "@stellar/stellar-sdk";
+import { BORROW } from "@/lib/config";
 import { db, getMeta, setMeta } from "./db";
 import { server } from "./chain";
 
@@ -13,7 +14,9 @@ const g = globalThis as unknown as { __cofferIdx?: { running?: Promise<void>; la
 g.__cofferIdx ??= { last: 0 };
 
 function tokenContracts(): string[] {
-  return (db().prepare("SELECT contract FROM tokens").all() as { contract: string }[]).map((r) => r.contract);
+  const list = (db().prepare("SELECT contract FROM tokens").all() as { contract: string }[]).map((r) => r.contract);
+  if (BORROW?.cCircleUsdc && !list.includes(BORROW.cCircleUsdc)) list.push(BORROW.cCircleUsdc);
+  return list;
 }
 
 const addr = (v?: xdr.ScVal) => {

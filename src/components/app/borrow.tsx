@@ -12,7 +12,7 @@ import {
 } from "@/lib/client/borrow";
 import { friendlyError } from "@/lib/client/engine";
 import { useAccountInfo, usePrivateView, useSession } from "@/lib/client/session";
-import { AmountWell, Modal } from "../kite/extra";
+import { AmountWell, LiveSteps, Modal, type LiveState } from "../kite/extra";
 import { Icon } from "../kite/icons";
 import { KiteSelect } from "../kite/select";
 import { Badge, Button, Card, Empty, PageTitle, Pager, StatusNote, usePaged } from "../kite/ui";
@@ -65,6 +65,7 @@ export function BorrowView({ subject }: { subject: string }) {
   const [collateralAsset, setCollateralAsset] = useState<BorrowAsset>("USDC");
   const [help, setHelp] = useState(false);
   const [shieldModal, setShieldModal] = useState<BorrowAsset | null>(null);
+  const [detailTargetId, setDetailTargetId] = useState<string | null>(null);
   const [topUpTarget, setTopUpTarget] = useState<BorrowLoan | null>(null);
   const [repayTarget, setRepayTarget] = useState<BorrowLoan | null>(null);
 
@@ -84,6 +85,7 @@ export function BorrowView({ subject }: { subject: string }) {
   const xoxno = data?.venues.xoxno;
   const venue = venueId === "xoxno" ? xoxno : blend;
   const prices = data?.prices ?? { XLM: 0.114, USDC: 1.0 };
+  const detailLoan = detailTargetId ? (data?.loans ?? []).find((l) => l.id === detailTargetId) ?? null : null;
   const colReserve = venue?.reserves[collateralAsset];
   const debtReserve = venue?.reserves[debtAsset];
 
@@ -208,6 +210,7 @@ export function BorrowView({ subject }: { subject: string }) {
         <LoansSection
           loans={data?.loans ?? []}
           xlmPriceUsd={prices.XLM}
+          onSelect={(l) => setDetailTargetId(l.id)}
           onTopUp={(l) => setTopUpTarget(l)}
           onRepay={(l) => setRepayTarget(l)}
         />
@@ -236,6 +239,16 @@ export function BorrowView({ subject }: { subject: string }) {
           asset={shieldModal}
           subject={subject}
           onClose={() => setShieldModal(null)}
+        />
+      )}
+
+      {detailLoan && (
+        <LoanDetailModal
+          loan={detailLoan}
+          xlmPriceUsd={prices.XLM}
+          onClose={() => setDetailTargetId(null)}
+          onTopUp={() => { const t = detailLoan; setDetailTargetId(null); setTopUpTarget(t); }}
+          onRepay={() => { const t = detailLoan; setDetailTargetId(null); setRepayTarget(t); }}
         />
       )}
 
@@ -630,10 +643,11 @@ function OpenLoanCard({
 /* ───────────── Active Loans (Slim full-width rows, 8/page) ───────────── */
 
 function LoansSection({
-  loans, xlmPriceUsd, onTopUp, onRepay,
+  loans, xlmPriceUsd, onSelect, onTopUp, onRepay,
 }: {
   loans: BorrowLoan[];
   xlmPriceUsd: number;
+  onSelect: (l: BorrowLoan) => void;
   onTopUp: (l: BorrowLoan) => void;
   onRepay: (l: BorrowLoan) => void;
 }) {
@@ -645,7 +659,7 @@ function LoansSection({
         <div>
           <h2 className="text-[18px] tracking-[-0.03em]">Your private loans</h2>
           <p className="mt-0.5 text-[13px] text-muted">
-            Live LTV, health factor, and liquidation prices updated against the Stellar oracle ({fmtPrice(xlmPriceUsd)} / XLM).
+            Live LTV, health factor, and liquidation prices ({fmtPrice(xlmPriceUsd)} / XLM). Click any loan row to view live settlement progress and transaction links.
           </p>
         </div>
         <Badge tone="neutral">{loans.length} {loans.length === 1 ? "loan" : "loans"}</Badge>
@@ -678,7 +692,14 @@ function LoansSection({
                 const logo = l.venue === "xoxno" ? "/brand/xoxno.svg" : "/brand/blend.webp";
                 const venueLabel = l.venue === "xoxno" ? "XOXNO" : "Blend";
                 return (
-                  <div key={l.id} className="grid grid-cols-12 items-center gap-3 py-3 text-[13px]">
+                  <div
+                    key={l.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => onSelect(l)}
+                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(l); } }}
+                    className="grid cursor-pointer grid-cols-12 items-center gap-3 rounded-2xl px-2 py-3 -mx-2 text-[13px] transition-colors hover:bg-well/65"
+                  >
                     <div className="col-span-2 flex items-center gap-2.5">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={logo} alt={venueLabel} className="h-7 w-7 shrink-0 rounded-full object-cover ring-1 ring-ink/10" />
@@ -736,7 +757,7 @@ function LoansSection({
                       </Badge>
                     </div>
 
-                    <div className="col-span-2 flex items-center justify-end gap-1.5">
+                    <div className="col-span-2 flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
                       {!isClosed ? (
                         <>
                           <Button size="sm" onClick={() => onTopUp(l)}>Top up</Button>
@@ -762,6 +783,191 @@ function LoansSection({
         </>
       )}
     </Card>
+  );
+}
+
+/* ───────────── Loan Progress & Details Modal ───────────── */
+
+function LoanDetailModal({
+  loan, xlmPriceUsd, onClose, onTopUp, onRepay,
+}: {
+  loan: BorrowLoan;
+  xlmPriceUsd: number;
+  onClose: () => void;
+  onTopUp: () => void;
+  onRepay: () => void;
+}) {
+  const venueLabel = loan.venue === "xoxno" ? "XOXNO Lending" : "Blend Testnet V2b";
+  const isClosed = loan.status === "closed" || loan.status === "rejected";
+  const openEv = loan.events.find((e) => e.kind === "open");
+
+  const step1State: LiveState = loan.openTx ? "done" : "now";
+  const step2State: LiveState =
+    loan.status === "rejected"
+      ? "fail"
+      : loan.settleTx
+        ? "done"
+        : loan.status === "pending"
+          ? "now"
+          : "done";
+  const step3State: LiveState =
+    loan.status === "rejected"
+      ? "wait"
+      : loan.payoutTx
+        ? "done"
+        : loan.settleTx
+          ? "now"
+          : "wait";
+
+  const txLink = (hash: string, label: string) => (
+    <a
+      href={txUrl(hash)}
+      target="_blank"
+      rel="noreferrer"
+      className="inline-flex items-center gap-1 font-mono text-[11px] text-ink/75 underline decoration-ink/25 underline-offset-4 hover:text-ink"
+    >
+      {label} ({short(hash, 5)}) <Icon name="external" size={11} />
+    </a>
+  );
+
+  const steps: { label: string; state: LiveState; detail?: React.ReactNode }[] = [
+    {
+      label: "1. Encrypted collateral sent",
+      state: step1State,
+      detail: loan.openTx ? txLink(loan.openTx, "Collateral tx") : "Waiting for transfer",
+    },
+    {
+      label: `2. Batching & venue execution on ${venueLabel}`,
+      state: step2State,
+      detail: loan.settleTx
+        ? txLink(loan.settleTx, "Venue tx")
+        : (openEv?.note || loan.note || "Batcher verifying transfer and settling on-chain…"),
+    },
+    {
+      label: `3. Encrypted ${loan.debtAsset === "USDC" ? "cUSDC" : "cXLM"} loan delivered to your balance`,
+      state: step3State,
+      detail: loan.payoutTx
+        ? txLink(loan.payoutTx, "Payout tx")
+        : loan.settleTx
+          ? "Shielding borrowed tokens to your private wallet…"
+          : "Pending venue settlement",
+    },
+  ];
+
+  const fmtTime = (ms: number) =>
+    new Date(ms).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+  return (
+    <Modal open onOpenChange={(o) => { if (!o) onClose(); }} title={`Loan details · ${loan.venue === "xoxno" ? "XOXNO" : "Blend"}`} wide>
+      <div className="space-y-5">
+        {/* Progress timeline */}
+        <div className="rounded-2xl bg-well/60 p-4 ring-1 ring-inset ring-ink/[0.06]">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <span className="text-[13px] font-medium">Settlement progress</span>
+            <Badge
+              tone={
+                loan.status === "active"
+                  ? "green"
+                  : loan.status === "pending" || loan.status === "repaying"
+                    ? "amber"
+                    : loan.status === "rejected"
+                      ? "red"
+                      : "neutral"
+              }
+            >
+              {loan.status === "pending" ? "Batching" : loan.status === "repaying" ? "Repaying" : loan.status}
+            </Badge>
+          </div>
+          <LiveSteps steps={steps} />
+        </div>
+
+        {/* Position summary */}
+        <div className="grid grid-cols-2 gap-3 text-[13px] sm:grid-cols-3">
+          <div className="rounded-2xl bg-surface p-3 ring-1 ring-inset ring-ink/[0.06]">
+            <div className="text-[11px] text-muted">Collateral</div>
+            <div className="mt-0.5 font-medium tabular-nums">{fmtAmount(BigInt(loan.collateralAmount))} c{loan.collateralAsset}</div>
+            <div className="text-[11px] text-muted tabular-nums">{fmtUsd(loan.collateralUsd)}</div>
+          </div>
+          <div className="rounded-2xl bg-surface p-3 ring-1 ring-inset ring-ink/[0.06]">
+            <div className="text-[11px] text-muted">Debt</div>
+            <div className="mt-0.5 font-medium tabular-nums">{fmtAmount(BigInt(loan.debtAmount))} c{loan.debtAsset}</div>
+            <div className="text-[11px] text-muted tabular-nums">{fmtUsd(loan.debtUsd)} · {fmtPct(loan.borrowAprPct, 2)} APR</div>
+          </div>
+          <div className="rounded-2xl bg-surface p-3 ring-1 ring-inset ring-ink/[0.06]">
+            <div className="text-[11px] text-muted">LTV & Health</div>
+            <div className="mt-0.5 flex items-center gap-1.5 font-medium tabular-nums">
+              {fmtPct(loan.ltvPct, 1)}
+              <Badge tone={isClosed ? "neutral" : hfTone(loan.healthFactor)}>
+                HF {loan.healthFactor > 99 ? "∞" : loan.healthFactor.toFixed(2)}
+              </Badge>
+            </div>
+            <div className="text-[11px] text-muted tabular-nums">Max {fmtPct(loan.maxLtvPct, 1)}</div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface px-4 py-3 text-[13px] ring-1 ring-inset ring-ink/[0.06]">
+          <div>
+            <div className="text-[11px] text-muted">Liquidation price (XLM)</div>
+            <div className="font-medium tabular-nums">
+              {loan.liquidationPriceUsd ? fmtPrice(loan.liquidationPriceUsd) : "—"}{" "}
+              {loan.liquidationDirection && (
+                <span className="font-normal text-muted">
+                  (if XLM {loan.liquidationDirection === "above" ? "rises above" : "falls below"})
+                </span>
+              )}
+            </div>
+          </div>
+          <div className="text-right text-[12px] text-muted tabular-nums">
+            Live XLM: {fmtPrice(xlmPriceUsd)}
+          </div>
+        </div>
+
+        {/* Event log */}
+        <div>
+          <div className="mb-2 text-[13px] font-medium">Event log</div>
+          <div className="divide-y divide-ink/[0.06] rounded-2xl bg-surface ring-1 ring-inset ring-ink/[0.06]">
+            {loan.events.length === 0 ? (
+              <div className="px-4 py-3 text-[12px] text-muted">No events recorded yet.</div>
+            ) : (
+              loan.events.map((ev) => {
+                const sym = ev.kind === "repay" ? `c${loan.debtAsset}` : `c${loan.collateralAsset}`;
+                const evLabel = ev.kind === "open" ? "Open loan" : ev.kind === "topup" ? "Collateral top-up" : "Repayment";
+                return (
+                  <div key={ev.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-[12px]">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium text-ink">{evLabel}</span>
+                        <Badge tone={ev.status === "settled" ? "green" : ev.status === "rejected" ? "red" : "amber"}>
+                          {ev.status}
+                        </Badge>
+                      </div>
+                      <div className="mt-0.5 text-muted tabular-nums">
+                        {fmtAmount(BigInt(ev.amount))} {sym} · {fmtTime(ev.createdAt)}
+                      </div>
+                      {ev.note && <div className="mt-0.5 text-[11px] text-amber-700 dark:text-amber-400">{ev.note}</div>}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {txLink(ev.txHash, "Tx")}
+                      {ev.settleTx && ev.settleTx !== ev.txHash && txLink(ev.settleTx, "Settle")}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+          {!isClosed && (
+            <>
+              <Button size="sm" onClick={onTopUp}>Top up collateral</Button>
+              <Button size="sm" variant="primary" onClick={onRepay}>Repay loan</Button>
+            </>
+          )}
+          <Button size="sm" onClick={onClose}>Close</Button>
+        </div>
+      </div>
+    </Modal>
   );
 }
 

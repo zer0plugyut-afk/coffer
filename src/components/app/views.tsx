@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AUDITOR_ID, CONTRACTS, DEFAULT_TOKENS, OPERATOR, fmtAmount, isG, short, tokenByContract, type TokenInfo } from "@/lib/config";
 import { friendlyError, type Phase, type PrivateAccount, type PrivateView } from "@/lib/client/engine";
 import { burnerSecret } from "@/lib/client/signers";
@@ -26,6 +26,8 @@ import type { Workspace } from "./shell";
 import { SwapView } from "./swap";
 import { EarnView } from "./earn";
 import { BorrowView } from "./borrow";
+import { fetchBorrow } from "@/lib/client/borrow";
+import type { BorrowLoan, LoanEvent } from "@/lib/borrow-core";
 
 export type Tab = "home" | "assets" | "transactions" | "swap" | "earn" | "borrow" | "address-book" | "auditor" | "settings";
 
@@ -262,8 +264,21 @@ function EventRow({ e, me, account, amounts, accountsFor, merges }: { e: Indexed
   const outgoing = isTransfer && e.from === me;
   const other = isTransfer ? (outgoing ? e.to : e.from) : e.type === "deposit" && e.from !== me ? e.from : null;
   const tag = e.tag;
+  const venueName = tag?.venue === "xoxno" ? "XOXNO" : "Blend";
   const label = tag
-    ? tag.kind === "swap" ? (tag.pair ? "Swap " + tag.pair[0] + " → " + tag.pair[1] : "Swap") : tag.kind === "earn_deposit" ? "Earn deposit" : "Earn withdrawal"
+    ? tag.kind === "swap"
+      ? (tag.pair ? "Swap " + tag.pair[0] + " → " + tag.pair[1] : "Swap")
+      : tag.kind === "earn_deposit"
+        ? "Earn deposit"
+        : tag.kind === "earn_withdraw"
+          ? "Earn withdrawal"
+          : tag.kind === "borrow_open"
+            ? `Borrow · ${venueName}${tag.pair ? " (" + tag.pair[0] + " → " + tag.pair[1] + ")" : ""}`
+            : tag.kind === "borrow_topup"
+              ? `Collateral top-up · ${venueName}`
+              : tag.kind === "borrow_repay"
+                ? `Repay loan · ${venueName}`
+                : `Loan payout · ${venueName}`
     : isTransfer ? (outgoing ? "Sent privately" : "Received privately") : e.type === "deposit" && e.from !== me ? "Shielded in" : meta.label;
   const decrypted = amounts?.[e.txHash];
   const tk = tokenByContract(e.contract);
@@ -275,14 +290,26 @@ function EventRow({ e, me, account, amounts, accountsFor, merges }: { e: Indexed
       <span className="relative grid h-9 w-9 shrink-0 place-items-center">
         <TokenLogo symbol={isTransfer || e.type === "register" || e.type === "merge" ? tk.symbol : tk.underlyingSymbol} size={36} />
         <span className="absolute -right-1 -bottom-1 grid h-[18px] w-[18px] place-items-center rounded-full bg-surface text-ink/70 ring-1 ring-ink/[0.08]">
-          <Icon name={tag ? (tag.kind === "swap" ? "swap" : tag.kind === "earn_deposit" ? "earn" : "export") : isTransfer ? (outgoing ? "up" : "down") : meta.icon} size={11} />
+          <Icon name={tag ? (tag.kind === "swap" ? "swap" : tag.kind === "earn_deposit" ? "earn" : tag.kind === "earn_withdraw" ? "export" : "borrow") : isTransfer ? (outgoing ? "up" : "down") : meta.icon} size={11} />
         </span>
       </span>
       <div className="min-w-0 flex-1">
         <div className="truncate text-[14px] tracking-[-0.01em]">{label}</div>
         <div className="truncate text-[12px] text-muted">
           {tag ? (
-            <>{tag.kind === "swap" ? (outgoing ? "You sold" : "You received") : tag.kind === "earn_deposit" ? (outgoing ? "Sent to Earn" : "Shares received") : outgoing ? "Shares sent to Earn" : "USDC back from Earn"} · </>
+            <>{tag.kind === "swap"
+    ? (outgoing ? "You sold" : "You received")
+    : tag.kind === "earn_deposit"
+      ? (outgoing ? "Sent to Earn" : "Shares received")
+      : tag.kind === "earn_withdraw"
+        ? (outgoing ? "Shares sent to Earn" : "XLM back from Earn")
+        : tag.kind === "borrow_open"
+          ? "Encrypted collateral posted"
+          : tag.kind === "borrow_topup"
+            ? "Added encrypted collateral"
+            : tag.kind === "borrow_repay"
+              ? "Encrypted loan repayment"
+              : "Encrypted loan received"} · </>
           ) : other ? (
             <>
               {outgoing ? "to " : "from "}
@@ -308,8 +335,64 @@ function EventRow({ e, me, account, amounts, accountsFor, merges }: { e: Indexed
   );
 }
 
+function BorrowActivityRow({ loan, ev }: { loan: BorrowLoan; ev: LoanEvent }) {
+  const venueLabel = loan.venue === "xoxno" ? "XOXNO" : "Blend";
+  const label =
+    ev.kind === "open"
+      ? `Borrow · ${venueLabel} (c${loan.collateralAsset} → c${loan.debtAsset})`
+      : ev.kind === "topup"
+        ? `Collateral top-up · ${venueLabel}`
+        : `Repay loan · ${venueLabel}`;
+  const sym = ev.kind === "repay" ? `c${loan.debtAsset}` : `c${loan.collateralAsset}`;
+  const tone =
+    ev.status === "settled" ? "green" : ev.status === "rejected" ? "red" : "amber";
+  const statusLabel =
+    ev.status === "settled" ? "Settled" : ev.status === "rejected" ? "Rejected" : ev.status === "batched" ? "Settling" : "Batching";
+  const iso = new Date(ev.createdAt).toISOString();
+  return (
+    <div className="flex min-h-14 items-center gap-3 border-t border-ink/[0.06] px-4 py-2 first:border-t-0 sm:px-5">
+      <span className="relative grid h-9 w-9 shrink-0 place-items-center">
+        <TokenLogo symbol={sym} size={36} />
+        <span className="absolute -right-1 -bottom-1 grid h-[18px] w-[18px] place-items-center rounded-full bg-surface text-ink/70 ring-1 ring-ink/[0.08]">
+          <Icon name="borrow" size={11} />
+        </span>
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <Link href="/app/wallet/borrow" className="truncate text-[14px] tracking-[-0.01em] hover:underline">
+            {label}
+          </Link>
+          <Badge tone={tone}>{statusLabel}</Badge>
+        </div>
+        <div className="truncate text-[12px] text-muted">
+          {ev.kind === "open"
+            ? `${fmtAmount(BigInt(loan.collateralAmount))} c${loan.collateralAsset} → ${fmtAmount(BigInt(loan.debtAmount))} c${loan.debtAsset}`
+            : ev.kind === "topup"
+              ? `Added ${fmtAmount(BigInt(ev.amount))} c${loan.collateralAsset}`
+              : `Repaid ${fmtAmount(BigInt(ev.amount))} c${loan.debtAsset}`}{" "}
+          · <When iso={iso} />
+        </div>
+      </div>
+      <div className="hidden min-w-0 max-w-[30%] truncate text-right text-[14px] tabular-nums sm:block">
+        {fmtAmount(BigInt(ev.amount))} {sym}
+      </div>
+      <TxLink hash={ev.settleTx ?? ev.txHash} />
+    </div>
+  );
+}
+
+type MergedActivity =
+  | { kind: "event"; ts: number; key: string; e: IndexedEvent }
+  | { kind: "borrow"; ts: number; key: string; loan: BorrowLoan; ev: LoanEvent };
+
 function ActivityList({ ws, subject, limit }: { ws: Workspace; subject: string; limit?: number }) {
   const acct = useAccountInfo(subject);
+  const borrowQ = useQuery({
+    queryKey: ["borrow", subject],
+    queryFn: () => fetchBorrow(subject),
+    enabled: ws.kind === "wallet" && isG(subject),
+    staleTime: 15_000,
+  });
   const priv = usePrivate(ws);
   const amounts = useAllTransferAmounts(priv.accounts);
   const events = acct.data?.events ?? [];
@@ -317,17 +400,44 @@ function ActivityList({ ws, subject, limit }: { ws: Workspace; subject: string; 
     events.map((e): MergeEvent => ({ id: e.id, contract: e.contract, ledger: e.ledger, type: e.type, from: e.from, to: e.to, account: e.account, amount: e.amount !== null ? BigInt(e.amount) : (amounts[e.txHash] !== undefined ? BigInt(amounts[e.txHash]!) : null) })),
     subject,
   );
-  const p = usePaged(events, 8);
-  const rows = limit ? events.slice(0, limit) : p.rows;
+  const indexedHashes = new Set(events.map((e) => e.txHash));
+  const merged: MergedActivity[] = [
+    ...events.map((e): MergedActivity => ({
+      kind: "event",
+      ts: e.closedAt ? Date.parse(e.closedAt) : 0,
+      key: e.id,
+      e,
+    })),
+    ...(borrowQ.data?.loans ?? []).flatMap((loan) =>
+      (loan.events ?? [])
+        .filter((ev) => !indexedHashes.has(ev.txHash))
+        .map((ev): MergedActivity => ({
+          kind: "borrow",
+          ts: ev.createdAt,
+          key: `borrow-${ev.id}`,
+          loan,
+          ev,
+        })),
+    ),
+  ].sort((a, b) => b.ts - a.ts);
+
+  const p = usePaged(merged, 8);
+  const rows = limit ? merged.slice(0, limit) : p.rows;
   return (
     <>
       <Card className="overflow-hidden">
         {acct.isLoading ? (
           <p className="p-5 text-[14px] text-muted">Loading activity…</p>
-        ) : events.length === 0 ? (
+        ) : merged.length === 0 ? (
           <div className="p-5"><Empty title="No activity yet" text="Private balance activity from the last 7 days shows up here." /></div>
         ) : (
-          rows.map((e) => <EventRow key={e.id} e={e} me={subject} account={priv.account} amounts={amounts} accountsFor={priv.accounts} merges={merges} />)
+          rows.map((item) =>
+            item.kind === "event" ? (
+              <EventRow key={item.key} e={item.e} me={subject} account={priv.account} amounts={amounts} accountsFor={priv.accounts} merges={merges} />
+            ) : (
+              <BorrowActivityRow key={item.key} loan={item.loan} ev={item.ev} />
+            ),
+          )
         )}
       </Card>
       {!limit && <div className="mt-3"><Pager {...p} label="transactions" /></div>}

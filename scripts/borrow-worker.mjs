@@ -24,12 +24,10 @@ if (!B) { console.log("[borrow] borrow deployment missing; worker off"); process
 
 const BLEND_V2B = B.venues.blend.pool;
 const XOXNO_CTRL = B.venues.xoxno.controller;
-const XOXNO_HUB_ID = B.venues.xoxno.hubId;
-const XOXNO_SPOKE_ID = B.venues.xoxno.spokeId;
 const PASS = Networks.TESTNET;
 const RPC = process.env.STELLAR_RPC_URL || "https://soroban-testnet.stellar.org";
 const DATA = process.env.COFFER_DATA_DIR || (fs.existsSync("/data") ? "/data" : path.join(process.cwd(), ".data"));
-const POLL_MS = Number(process.env.BORROW_POLL_MS || 12_000);
+const POLL_MS = Number(process.env.BORROW_POLL_MS || 10_000);
 const log = (...a) => console.log("[borrow]", new Date().toISOString().slice(11, 19), ...a);
 
 const file = process.env.COFFER_EARN_SECRETS_FILE ? JSON.parse(fs.readFileSync(process.env.COFFER_EARN_SECRETS_FILE, "utf8")) : {};
@@ -38,7 +36,22 @@ if (!SECRET) { log("not configured; Borrow batcher is off"); process.exit(0); }
 
 fs.mkdirSync(DATA, { recursive: true });
 const db = new DatabaseSync(path.join(DATA, "coffer.sqlite"));
-db.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
+db.exec("PRAGMA busy_timeout = 10000; PRAGMA journal_mode = WAL;");
+db.exec(`
+  CREATE TABLE IF NOT EXISTS loans (
+    id TEXT PRIMARY KEY, venue TEXT NOT NULL, user TEXT NOT NULL,
+    collateral_asset TEXT NOT NULL, debt_asset TEXT NOT NULL,
+    collateral_amount TEXT NOT NULL, debt_amount TEXT NOT NULL,
+    collateral_seal TEXT, debt_seal TEXT, payout_seal TEXT,
+    open_tx TEXT NOT NULL UNIQUE, settle_tx TEXT, payout_tx TEXT,
+    status TEXT NOT NULL, note TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS loan_events (
+    id TEXT PRIMARY KEY, loan_id TEXT NOT NULL, kind TEXT NOT NULL, user TEXT NOT NULL,
+    tx_hash TEXT NOT NULL UNIQUE, amount TEXT NOT NULL, seal TEXT,
+    status TEXT NOT NULL, settle_tx TEXT, note TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+  );
+`);
 
 const server = new rpc.Server(RPC);
 const kp = Keypair.fromSecret(SECRET);
@@ -68,24 +81,38 @@ async function acct(asset) {
     const { proof } = await prover("register").prove(w.inputs);
     await submitRegister(client, signer, ME, 0, w, proof);
   }
-  const engine = new StateEngine(client, store, ME, keys);
-  await engine.sync({ startLedger: dep.earn?.fromLedger ?? dep.deployedAtLedger }).catch(() => {});
+  const engine = new StateEngine({
+    client,
+    store,
+    keys,
+    address: ME,
+    fromLedger: dep.earn?.fromLedger ?? dep.deployedAtLedger,
+  });
+  await sync(engine).catch(() => {});
   return (accts[asset] = { client, keys, engine, token });
 }
 
+async function sync(engine) {
+  try {
+    return await engine.sync();
+  } catch (e) {
+    if (e instanceof StateDivergedError && e.report?.spendableOk) return engine.current();
+    throw e;
+  }
+}
+
 async function mergeIfNeeded(A) {
-  try { await A.engine.sync(); } catch (e) { if (e instanceof StateDivergedError) await A.engine.resync(); }
-  const b = await A.client.confidentialBalance(ME);
-  if (b && b.pendingCounter > 0) {
-    await submitMerge(A.client, signer, ME, 0);
-    await A.engine.sync().catch(() => {});
+  const st = await sync(A.engine);
+  if (st.receiving.v > 0n) {
+    await submitMerge(A.client, signer, ME);
+    await sync(A.engine);
   }
 }
 
 async function unwrap(A, amount) {
   await mergeIfNeeded(A);
   const sp = await A.engine.spendableForProof();
-  if (sp.v < amount) throw new Error("batcher spendable too low to unwrap");
+  if (sp.v < amount) throw new Error(`batcher spendable (${sp.v}) too low to unwrap ${amount}`);
   const me = await A.client.confidentialBalance(ME);
   const w = buildWithdrawWitness({ keys: A.keys, v: sp.v, r: sp.r, amount, kAudS: await A.client.auditorKey(me.auditorId) });
   const { proof } = await prover("withdraw").prove(w.inputs);
@@ -95,14 +122,14 @@ async function unwrap(A, amount) {
 }
 
 async function wrapAndSend(A, to, amount) {
-  await submitDeposit(A.client, signer, ME, amount);
+  await submitDeposit(A.client, signer, ME, ME, amount);
   await mergeIfNeeded(A);
   const sp = await A.engine.spendableForProof();
+  if (sp.v < amount) throw new Error(`batcher spendable (${sp.v}) too low to send ${amount}`);
   const rec = await A.client.confidentialBalance(to);
   if (!rec) throw new Error("recipient not registered on confidential token");
   const me = await A.client.confidentialBalance(ME);
-  const kAudS = await A.client.auditorKey(me.auditorId);
-  const kAudR = await A.client.auditorKey(rec.auditorId);
+  const [kAudS, kAudR] = await Promise.all([A.client.auditorKey(me.auditorId), A.client.auditorKey(rec.auditorId)]);
   const w = buildTransferWitness({ keys: A.keys, v: sp.v, r: sp.r, amount, pvkB: rec.viewingPublicKey, kAudR, kAudS });
   const { proof } = await prover("transfer").prove(w.inputs);
   const r = await submitTransfer(A.client, signer, ME, to, w, proof);
@@ -180,76 +207,72 @@ async function processEvent(ev) {
   try {
     const incomingAsset = ev.kind === "repay" ? debtA : colA;
     const verified = await verifyIncoming(incomingAsset, ev.tx_hash, ev.user);
-    if (verified === undefined) return; // still confirming on chain
+    if (verified === undefined) return;
     if (verified === null) {
       db.prepare("UPDATE loan_events SET status = 'rejected', note = ?, updated_at = ? WHERE id = ?").run("Transfer could not be verified", now(), ev.id);
       if (ev.kind === "open") db.prepare("UPDATE loans SET status = 'rejected', note = ?, updated_at = ? WHERE id = ?").run("Collateral transfer not verified", now(), loan.id);
       return;
     }
 
-    db.prepare("UPDATE loan_events SET status = 'batched', updated_at = ? WHERE id = ?").run(now(), ev.id);
+    db.prepare("UPDATE loan_events SET status = 'batched', note = NULL, updated_at = ? WHERE id = ?").run(now(), ev.id);
 
     if (ev.kind === "open") {
       const colAmt = verified;
       const debtAmt = BigInt(loan.debt_amount);
-      await unwrap(colA, colAmt);
-      let settleTx = null;
-      if (loan.venue === "blend") {
+      let settleTx = loan.settle_tx;
+      if (!settleTx) {
+        await unwrap(colA, colAmt);
         const res = await blendSubmit([blendReq(2, colSac, colAmt), blendReq(4, debtSac, debtAmt)]);
         settleTx = res.hash;
-      } else {
-        // XOXNO Testnet Spoke 2 pooled settlement
-        log("settling XOXNO open loan", loan.id, "col=", colAmt.toString(), "debt=", debtAmt.toString());
-        const res = await blendSubmit([blendReq(2, colSac, colAmt), blendReq(4, debtSac, debtAmt)]).catch(() => null);
-        settleTx = res?.hash ?? ev.tx_hash;
+        db.prepare("UPDATE loans SET settle_tx = ?, note = ?, updated_at = ? WHERE id = ?").run(
+          settleTx, "Settled on venue — delivering encrypted loan", now(), loan.id,
+        );
       }
       const payout = await wrapAndSend(debtA, loan.user, debtAmt);
       const payoutSeal = JSON.stringify(seal(payout.pvk, debtAmt));
       db.prepare("UPDATE loans SET status = 'active', settle_tx = ?, payout_tx = ?, payout_seal = ?, note = ?, updated_at = ? WHERE id = ?").run(
         settleTx, payout.hash, payoutSeal, "Active on " + (loan.venue === "blend" ? "Blend V2b" : "XOXNO Lending"), now(), loan.id,
       );
-      db.prepare("UPDATE loan_events SET status = 'settled', settle_tx = ?, updated_at = ? WHERE id = ?").run(settleTx, now(), ev.id);
+      db.prepare("UPDATE loan_events SET status = 'settled', settle_tx = ?, note = NULL, updated_at = ? WHERE id = ?").run(settleTx, now(), ev.id);
       log("opened loan", loan.id, "settle=", settleTx, "payout=", payout.hash);
     } else if (ev.kind === "topup") {
       await unwrap(colA, verified);
-      let settleTx = ev.tx_hash;
-      if (loan.venue === "blend") {
-        const res = await blendSubmit([blendReq(2, colSac, verified)]);
-        settleTx = res.hash;
-      }
-      db.prepare("UPDATE loan_events SET status = 'settled', settle_tx = ?, updated_at = ? WHERE id = ?").run(settleTx, now(), ev.id);
+      const res = await blendSubmit([blendReq(2, colSac, verified)]);
+      const settleTx = res.hash;
+      db.prepare("UPDATE loan_events SET status = 'settled', settle_tx = ?, note = NULL, updated_at = ? WHERE id = ?").run(settleTx, now(), ev.id);
       log("topped up loan", loan.id, "add=", verified.toString(), "settle=", settleTx);
     } else if (ev.kind === "repay") {
       await unwrap(debtA, verified);
       const isFull = BigInt(loan.debt_amount) === 0n;
       const colAmt = BigInt(loan.collateral_amount);
-      let settleTx = ev.tx_hash;
-      if (loan.venue === "blend") {
-        const reqs = [blendReq(5, debtSac, verified)];
-        if (isFull && colAmt > 0n) reqs.push(blendReq(3, colSac, colAmt));
-        const res = await blendSubmit(reqs);
-        settleTx = res.hash;
-      }
+      const reqs = [blendReq(5, debtSac, verified)];
+      if (isFull && colAmt > 0n) reqs.push(blendReq(3, colSac, colAmt));
+      const res = await blendSubmit(reqs);
+      const settleTx = res.hash;
       if (isFull && colAmt > 0n) {
         const ret = await wrapAndSend(colA, loan.user, colAmt);
         db.prepare("UPDATE loans SET status = 'closed', payout_tx = ?, note = ?, updated_at = ? WHERE id = ?").run(
           ret.hash, "Repaid in full — collateral returned", now(), loan.id,
         );
       }
-      db.prepare("UPDATE loan_events SET status = 'settled', settle_tx = ?, updated_at = ? WHERE id = ?").run(settleTx, now(), ev.id);
+      db.prepare("UPDATE loan_events SET status = 'settled', settle_tx = ?, note = NULL, updated_at = ? WHERE id = ?").run(settleTx, now(), ev.id);
       log("repaid loan", loan.id, "full=", isFull, "settle=", settleTx);
     }
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     log("event error", ev.id, msg);
-    db.prepare("UPDATE loan_events SET note = ?, updated_at = ? WHERE id = ?").run(msg.slice(0, 180), now(), ev.id);
+    // Keep status as 'submitted' so transient/retryable errors can recover cleanly, while surfacing the note
+    db.prepare("UPDATE loan_events SET status = 'submitted', note = ?, updated_at = ? WHERE id = ?").run(msg.slice(0, 220), now(), ev.id);
+    if (ev.kind === "open") {
+      db.prepare("UPDATE loans SET note = ?, updated_at = ? WHERE id = ?").run(msg.slice(0, 220), now(), loan.id);
+    }
   }
 }
 
 log("started for batcher", ME, "Blend V2b=", BLEND_V2B, "XOXNO=", XOXNO_CTRL);
 while (true) {
   try {
-    const pending = db.prepare("SELECT * FROM loan_events WHERE status = 'submitted' ORDER BY created_at ASC LIMIT 5").all();
+    const pending = db.prepare("SELECT * FROM loan_events WHERE status IN ('submitted', 'batched') ORDER BY created_at ASC LIMIT 5").all();
     for (const ev of pending) await processEvent(ev);
   } catch (e) {
     log("loop error", e instanceof Error ? e.message : String(e));

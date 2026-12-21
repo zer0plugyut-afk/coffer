@@ -43,7 +43,7 @@ if (!SECRET) { log("not configured; Earn batcher is off"); process.exit(0); }
 /* ───── DB ───── */
 fs.mkdirSync(DATA, { recursive: true });
 const db = new DatabaseSync(path.join(DATA, "coffer.sqlite"));
-db.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
+db.exec("PRAGMA busy_timeout = 10000; PRAGMA journal_mode = WAL;");
 db.exec(`
   CREATE TABLE IF NOT EXISTS earn_requests (id TEXT PRIMARY KEY, venue TEXT NOT NULL DEFAULT 'blend', kind TEXT NOT NULL, user TEXT NOT NULL, tx_hash TEXT NOT NULL UNIQUE, seal TEXT,
     amount TEXT, payout TEXT, payout_seal TEXT, payout_tx TEXT, batch_id TEXT, status TEXT NOT NULL, steps TEXT NOT NULL DEFAULT '[]', note TEXT,
