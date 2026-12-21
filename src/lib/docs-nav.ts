@@ -16,6 +16,7 @@ export const DOC_GROUPS: DocGroup[] = [
       { slug: "personal-wallet", title: "Personal Confidential Wallet", nav: "Personal Wallet", description: "Shield, merge, send privately, unshield, and switch between private and public views." },
       { slug: "swap", title: "Confidential Swap", nav: "Swap", description: "Swap one private token for another with a market maker. Amounts stay private and both sides settle in one transaction." },
       { slug: "earn", title: "Earn", nav: "Earn", description: "Earn yield on private XLM natively on Stellar Testnet with Blend and DeFindex. Your amount stays private; only batch totals are public." },
+      { slug: "borrow", title: "Private Borrow", nav: "Borrow", description: "Supply encrypted cUSDC or cXLM collateral and borrow privately on Blend Testnet V2b and XOXNO Lending with live LTV, liquidation prices, and encrypted collateral top-ups." },
     ],
   },
   {

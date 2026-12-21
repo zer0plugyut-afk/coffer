@@ -97,5 +97,37 @@
         "shareSymbol": "cDFX"
       }
     }
+  },
+  "borrow": {
+    "batcher": "GBVHCN2DZKZJHQOX4YWM2OLLB7MIWYB4O3U3NORXSSV3WV2X37KS3B3S",
+    "circleUsdcIssuer": "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+    "circleUsdcSac": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "xlmSac": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    "cXlm": "CBR6SD575V3RXUXHEV6WRJLYHX6COT62DZVZO73D5GMQEZ7J72O726TN",
+    "venues": {
+      "blend": {
+        "name": "Blend",
+        "subtitle": "Testnet V2b Lending Pool",
+        "pool": "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+        "oracle": "CCBTMXJW4BCEX2YCCOHQ5RX2C5CS6U4FZAYXFAL7LCB7GSAIHYVW4QLE",
+        "url": "https://www.blend.capital",
+        "llamaSlug": "blend-pools-v2",
+        "logo": "/brand/blend.webp"
+      },
+      "xoxno": {
+        "name": "XOXNO Lending",
+        "subtitle": "Testnet Spoke 2 (XLM & USDC)",
+        "controller": "CCXRWJ6SIU2WPFEGLFGJVITPL57QAYIMIO6OAM2NBGNDQSSCK2FFV3F3",
+        "pool": "CBSGF6QOQAMPFBEVSYPEQHSZRIHJ6RCGUPCRDMUX36DEKRWFAO2PZB5A",
+        "oracle": "CBMARXSYE56NPDLX42TTICM5GS5XQCYRD5VMCJME624TS6C2S53VETYU",
+        "hubId": 1,
+        "spokeId": 2,
+        "url": "https://xoxno.com",
+        "llamaSlug": "xoxno-lending",
+        "logo": "/brand/xoxno.svg"
+      }
+    },
+    "cCircleUsdc": "CCVDSKSVD7Q6K4HSOHXJPSDKNR6G4X2II7ZLVKATEIKL7JVHBM4LGQK3",
+    "cCircleUsdcTx": "66b05dc92f6d8ffa324b6f5807fb1cc89ebec11d67b06bf7838d56b6102df5d9"
   }
 }

@@ -15,6 +15,7 @@ export async function register() {
   const workers: [string, string][] = [
     ["earn-worker.mjs", "COFFER_EARN_WORKER"],
     ["maker-bot.mjs", "COFFER_MAKER_BOT"],
+    ["borrow-worker.mjs", "COFFER_BORROW_WORKER"],
   ];
   for (const [file, flag] of workers) {
     if (process.env[flag] === "off") continue;

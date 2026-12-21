@@ -2,7 +2,7 @@
 
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { DEFAULT_TOKENS, DEPLOYED_LEDGER, EARN_TOKENS, type TokenInfo } from "@/lib/config";
+import { BORROW_TOKENS, DEFAULT_TOKENS, DEPLOYED_LEDGER, EARN_TOKENS, type TokenInfo } from "@/lib/config";
 import { CofferWallet, chainClient, friendlyError, type PrivateAccount, type PrivateView } from "./engine";
 import { SafeSession, forgetSafeSecret, keyFromHash, type Proposal, type SafeRecord } from "./safe";
 import { fetchEvents, isDisclosableEvent } from "stellar-confidential-token-sdk";
@@ -195,7 +195,7 @@ function SessionProvider({ children }: { children: ReactNode }) {
       const have = walletsRef.current[token];
       if (have) return have;
       if (token in unlockRef.current) return unlockRef.current[token]!;
-      const info = [...DEFAULT_TOKENS, ...EARN_TOKENS].find((t) => t.contract === token) ?? DEFAULT_TOKENS[0]!;
+      const info = [...DEFAULT_TOKENS, ...EARN_TOKENS, ...BORROW_TOKENS].find((t) => t.contract === token) ?? DEFAULT_TOKENS[0]!;
       setUnlocking(true);
       setUnlockError(null);
       const p = CofferWallet.open(signer, info)

@@ -1,6 +1,6 @@
 import { A, B, Callout, DocPage, H2, Table } from "@/components/docs/doc-page";
 import { AddrCopy, DocTokenLogo, SupportedTokens } from "@/components/docs/token-list";
-import { CONTRACTS, DEFAULT_TOKENS, EARN, OPERATOR, SAFE_WASM_HASH } from "@/lib/config";
+import { BORROW, CONTRACTS, DEFAULT_TOKENS, EARN, OPERATOR, SAFE_WASM_HASH } from "@/lib/config";
 
 export const metadata = { title: "Stellar Testnet Contracts & Tokens · Coffer (Wallet) Docs", description: "Every contract and token Coffer uses on Stellar Testnet, with addresses." };
 

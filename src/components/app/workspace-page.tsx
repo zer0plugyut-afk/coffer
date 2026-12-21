@@ -8,7 +8,7 @@ import { AppShell } from "./shell";
 import { SafeKeyBanner } from "./safe-ui";
 import { WorkspaceView, type Tab } from "./views";
 
-const TABS: Tab[] = ["home", "assets", "transactions", "swap", "earn", "address-book", "auditor", "settings"];
+const TABS: Tab[] = ["home", "assets", "transactions", "swap", "earn", "borrow", "address-book", "auditor", "settings"];
 
 export function WorkspacePage({ kind, address, tab }: { kind: "wallet" | "safe"; address?: string; tab?: string }) {
   const { rememberSafe } = useSession();

@@ -53,6 +53,41 @@ export function db(): DatabaseSync {
       note TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS earn_stats (ts INTEGER PRIMARY KEY, total_assets REAL, share_price REAL, supply_apy REAL, borrow_apy REAL, utilization REAL);
     CREATE TABLE IF NOT EXISTS earn_faucet (address TEXT PRIMARY KEY, last_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS loans (
+      id TEXT PRIMARY KEY,
+      venue TEXT NOT NULL,
+      user TEXT NOT NULL,
+      collateral_asset TEXT NOT NULL,
+      debt_asset TEXT NOT NULL,
+      collateral_amount TEXT NOT NULL,
+      debt_amount TEXT NOT NULL,
+      collateral_seal TEXT,
+      debt_seal TEXT,
+      payout_seal TEXT,
+      open_tx TEXT NOT NULL UNIQUE,
+      settle_tx TEXT,
+      payout_tx TEXT,
+      status TEXT NOT NULL,
+      note TEXT,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS loans_user ON loans(user, created_at);
+    CREATE TABLE IF NOT EXISTS loan_events (
+      id TEXT PRIMARY KEY,
+      loan_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      user TEXT NOT NULL,
+      tx_hash TEXT NOT NULL UNIQUE,
+      amount TEXT NOT NULL,
+      seal TEXT,
+      status TEXT NOT NULL,
+      settle_tx TEXT,
+      note TEXT,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS loan_events_loan ON loan_events(loan_id, created_at);
   `);
   const cols = (d.prepare("PRAGMA table_info(safe_proposals)").all() as { name: string }[]).map((c) => c.name);
   if (!cols.includes("token")) d.exec("ALTER TABLE safe_proposals ADD COLUMN token TEXT");

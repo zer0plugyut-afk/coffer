@@ -13,6 +13,7 @@ Tokens: cXLM, cUSDC, cUSDT, cEURC, cWBTC, cBLEND, cDFX.
 - [Confidential Safes](https://coffer.up.railway.app/docs/confidential-safes)
 - [Swap](https://coffer.up.railway.app/docs/swap)
 - [Earn](https://coffer.up.railway.app/docs/earn)
+- [Private Borrow](https://coffer.up.railway.app/docs/borrow)
 - [Auditor view](https://coffer.up.railway.app/docs/auditor-view)
 - [Selective disclosure](https://coffer.up.railway.app/docs/selective-disclosure)
 - [Testnet contracts](https://coffer.up.railway.app/docs/testnet-contracts)
@@ -20,3 +21,10 @@ Tokens: cXLM, cUSDC, cUSDT, cEURC, cWBTC, cBLEND, cDFX.
 ## App
 
 - [Live app](https://coffer.up.railway.app/app)
+
+## Borrow Contracts (Stellar Testnet)
+- Blend Testnet V2b Pool: CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW
+- XOXNO Lending Controller: CCXRWJ6SIU2WPFEGLFGJVITPL57QAYIMIO6OAM2NBGNDQSSCK2FFV3F3
+- XOXNO Lending Pool: CBSGF6QOQAMPFBEVSYPEQHSZRIHJ6RCGUPCRDMUX36DEKRWFAO2PZB5A
+- Circle Testnet USDC SAC: CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA
+- Circle Testnet cUSDC Wrapper: CCVDSKSVD7Q6K4HSOHXJPSDKNR6G4X2II7ZLVKATEIKL7JVHBM4LGQK3

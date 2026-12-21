@@ -59,7 +59,7 @@ export const DEFAULT_TOKENS: TokenInfo[] = [
 ];
 
 /** Token lookup helpers (work in the browser and on the server). */
-export const tokenByContract = (c: string | null | undefined) => DEFAULT_TOKENS.find((t) => t.contract === c) ?? DEFAULT_TOKENS[0]!;
+export const tokenByContract = (c: string | null | undefined) => [...DEFAULT_TOKENS, ...BORROW_TOKENS, ...EARN_TOKENS].find((t) => t.contract === c) ?? DEFAULT_TOKENS[0]!;
 export const tokenByUnderlying = (u: string | null | undefined) => DEFAULT_TOKENS.find((t) => t.underlying === u);
 export const isCofferToken = (c: string) => DEFAULT_TOKENS.some((t) => t.contract === c);
 export const isUnderlying = (c: string) => DEFAULT_TOKENS.some((t) => t.underlying === c);
@@ -143,3 +143,32 @@ export const EARN_TOKENS: TokenInfo[] = [
   EARN_SHARE_TOKENS.blend,
   EARN_SHARE_TOKENS.defindex,
 ];
+
+/* ───────────── Borrow ───────────── */
+
+type BorrowDeployment = {
+  batcher: string;
+  circleUsdcIssuer: string;
+  circleUsdcSac: string;
+  cCircleUsdc: string;
+  xlmSac: string;
+  cXlm: string;
+  venues: {
+    blend: { name: string; subtitle: string; pool: string; oracle: string; url: string; llamaSlug: string; logo: string };
+    xoxno: { name: string; subtitle: string; controller: string; pool: string; oracle: string; hubId: number; spokeId: number; url: string; llamaSlug: string; logo: string };
+  };
+};
+/** Coffer Borrow: private collateralized borrowing on Blend Testnet V2b and XOXNO Lending Testnet. */
+export const BORROW = (deployment as unknown as { borrow: BorrowDeployment }).borrow;
+export const BORROW_XLM_TOKEN: TokenInfo = DEFAULT_TOKENS.find((t) => t.contract === BORROW.cXlm) ?? DEFAULT_TOKENS[0]!;
+export const BORROW_USDC_TOKEN: TokenInfo = {
+  contract: BORROW.cCircleUsdc,
+  symbol: "cUSDC",
+  name: "Circle Testnet USDC",
+  underlying: BORROW.circleUsdcSac,
+  underlyingSymbol: "USDC",
+  decimals: DECIMALS,
+  factory: CONTRACTS.factory,
+  issuer: BORROW.circleUsdcIssuer,
+};
+export const BORROW_TOKENS: TokenInfo[] = [BORROW_XLM_TOKEN, BORROW_USDC_TOKEN];

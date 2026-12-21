@@ -1,6 +1,6 @@
 "use client";
 import {
-  ArrowDown, ArrowLeft, ArrowRight, ArrowSquareOut, ArrowUp, ArrowsClockwise, ArrowsDownUp, AddressBook, Check, CheckCircle, Clock,
+  ArrowDown, Bank, ArrowLeft, ArrowRight, ArrowSquareOut, ArrowUp, ArrowsClockwise, ArrowsDownUp, AddressBook, Check, CheckCircle, Clock,
   Copy, CurrencyCircleDollar, DotsThree, Eye, EyeSlash, Gear, House, Key, List, Lock, LockOpen, Plus, QrCode, Question, ShieldCheck, SignOut,
   Trash, UserCircle, Users, Vault, Wallet, X, XCircle, Coins, PaperPlaneTilt, DownloadSimple, UploadSimple, Drop, Info, CaretDown, Sun, Moon, Stack, GitMerge, Fingerprint, SealCheck, Detective, Warning, LockKey, Export, ArrowsLeftRight, Storefront, Hourglass, Handshake, Prohibit, Plant, ChartLineUp, MagnifyingGlass, Gauge,
   type Icon as PIcon,
@@ -13,7 +13,7 @@ const MAP = {
   shield: ShieldCheck, wallet: Wallet, logout: SignOut, user: UserCircle, users: Users, vault: Vault, clock: Clock, refresh: ArrowsClockwise,
   trash: Trash, qr: QrCode, send: PaperPlaneTilt, receive: DownloadSimple, deposit: UploadSimple, faucet: Drop, info: Info, caret: CaretDown,
   flip: ArrowsDownUp, dollar: CurrencyCircleDollar, sun: Sun, moon: Moon, stack: Stack, "x-circle": XCircle, merge: GitMerge, proof: Fingerprint, seal: SealCheck, auditor: Detective, warn: Warning, "lock-key": LockKey, export: Export,
-  swap: ArrowsLeftRight, maker: Storefront, hourglass: Hourglass, handshake: Handshake, prohibit: Prohibit, earn: Plant, chart: ChartLineUp, gauge: Gauge, search: MagnifyingGlass,
+  swap: ArrowsLeftRight, maker: Storefront, hourglass: Hourglass, handshake: Handshake, prohibit: Prohibit, earn: Plant, borrow: Bank, chart: ChartLineUp, gauge: Gauge, search: MagnifyingGlass,
 } satisfies Record<string, PIcon>;
 
 export type IconName = keyof typeof MAP;
