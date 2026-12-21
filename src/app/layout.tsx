@@ -21,9 +21,9 @@ export const metadata: Metadata = {
     siteName: "Coffer (Wallet)",
     type: "website",
     url: "/",
-    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: OG_ALT, type: "image/png" }],
+    images: [{ url: "/og-image.png?v=3", width: 1200, height: 630, alt: OG_ALT, type: "image/png" }],
   },
-  twitter: { card: "summary_large_image", title: "Coffer (Wallet)", description: DESCRIPTION, images: [{ url: "/og-image.png", alt: OG_ALT }] },
+  twitter: { card: "summary_large_image", title: "Coffer (Wallet)", description: DESCRIPTION, images: [{ url: "/og-image.png?v=3", alt: OG_ALT }] },
 };
 export const viewport: Viewport = { themeColor: "#fcfcfd" };
 
