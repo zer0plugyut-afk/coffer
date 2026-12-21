@@ -30,12 +30,81 @@ const CIRCUITS = {
   disclose_recipient: discloseRecipientCircuit, disclose_sender: discloseSenderCircuit,
 } as unknown as Record<CircuitName, { bytecode: string } & Record<string, unknown>>;
 
+/* ───────────── Faster event scans ───────────── */
+
+/**
+ * Soroban RPC scans only about 10,000 ledgers per getEvents call, so reading the ~7-day window takes ~13
+ * back-to-back calls per token (about 3 s each). When a scan covers a long ledger range, split the range into
+ * chunks and read them at the same time, then hand the SDK the combined result with the same resume cursor.
+ */
+type EventsReq = { startLedger?: number; endLedger?: number; cursor?: string; filters?: unknown; limit?: number } & Record<string, unknown>;
+type RawEvent = { id: string; ledger: number };
+type EventsResp = { events: RawEvent[]; cursor?: string; latestLedger: number } & Record<string, unknown>;
+const PARALLEL_MIN_SPAN = 12_000;
+const PARALLEL_CHUNKS = 8;
+
+const cursorLedgerOf = (c: string) => Number(BigInt(c.split("-")[0]!) >> 32n);
+
+function speedUpEventScans(client: ChainClient) {
+  const server = client.server as unknown as { getEvents: (r: EventsReq) => Promise<EventsResp>; getHealth: () => Promise<{ oldestLedger?: number; latestLedger: number }> };
+  const orig = server.getEvents.bind(server);
+  server.getEvents = async (req: EventsReq) => {
+    try {
+      let from: number | undefined;
+      if (req.cursor) {
+        // Resume cursors sit at the end of a fully scanned ledger, so the next ledger is a safe range start.
+        if (req.cursor.endsWith("-4294967295")) from = cursorLedgerOf(req.cursor) + 1;
+      } else if (typeof req.startLedger === "number") from = req.startLedger;
+      if (from === undefined || req.endLedger !== undefined) return orig(req);
+      const health = await server.getHealth();
+      const latest = health.latestLedger;
+      if (health.oldestLedger && from <= health.oldestLedger) from = health.oldestLedger + 1;
+      const span = latest - from;
+      if (!(span > PARALLEL_MIN_SPAN)) return orig(req);
+      const end = latest + 1;
+      const n = Math.min(PARALLEL_CHUNKS, Math.ceil(span / 6_000));
+      const step = Math.ceil((end - from) / n);
+      const parts = await Promise.all(
+        Array.from({ length: n }, async (_, i) => {
+          const s = from! + i * step;
+          const e = Math.min(end, s + step);
+          if (s >= e) return { events: [] as RawEvent[], cursor: undefined as string | undefined, latestLedger: latest, base: undefined as EventsResp | undefined };
+          const events: RawEvent[] = [];
+          let cursor: string | undefined;
+          let resp: EventsResp | undefined;
+          for (let guard = 0; guard < 60; guard++) {
+            const r: EventsResp = cursor
+              ? await orig({ filters: req.filters, cursor, limit: 1000 })
+              : await orig({ filters: req.filters, startLedger: s, endLedger: e, limit: 1000 });
+            resp = r;
+            for (const ev of r.events ?? []) if (ev.ledger < e) events.push(ev);
+            const prev = cursor;
+            cursor = r.cursor;
+            if (!cursor || cursorLedgerOf(cursor) >= e - 1 || cursor === prev) break;
+          }
+          return { events, cursor, latestLedger: resp?.latestLedger ?? latest, base: resp };
+        }),
+      );
+      const last = parts[parts.length - 1]!;
+      if (!last.cursor || !last.base) return orig(req);
+      const seen = new Set<string>();
+      const events: RawEvent[] = [];
+      for (const part of parts) for (const ev of part.events) if (!seen.has(ev.id)) { seen.add(ev.id); events.push(ev); }
+      return { ...last.base, events, cursor: last.cursor, latestLedger: last.latestLedger } as EventsResp;
+    } catch {
+      return orig(req);
+    }
+  };
+}
+
 export function rpcGateway(): string {
   return `${window.location.origin}/api/rpc`;
 }
 
 export function chainClient(token: string = CONTRACTS.token): ChainClient {
-  return new ChainClient({ rpcUrl: rpcGateway(), networkPassphrase: NETWORK.passphrase, contracts: { token, verifier: CONTRACTS.verifier, auditor: CONTRACTS.auditor } });
+  const client = new ChainClient({ rpcUrl: rpcGateway(), networkPassphrase: NETWORK.passphrase, contracts: { token, verifier: CONTRACTS.verifier, auditor: CONTRACTS.auditor } });
+  speedUpEventScans(client);
+  return client;
 }
 
 /** Wraps a signer so the UI learns when the wallet prompt is up and when the transaction is on its way. */
@@ -123,18 +192,36 @@ export class PrivateAccount {
     return p;
   }
 
-  async view(): Promise<PrivateView> {
+  private viewing: Promise<PrivateView> | null = null;
+
+  /** One sync at a time per account: overlapping syncs could replay the same events twice. */
+  view(): Promise<PrivateView> {
+    if (!this.viewing) this.viewing = this.readView().finally(() => { this.viewing = null; });
+    return this.viewing;
+  }
+
+  private async readView(): Promise<PrivateView> {
     let health: Health = "ok";
-    let state;
+    let state!: Awaited<ReturnType<StateEngine["sync"]>>;
+    // The registration/auditor read doesn't depend on the event sync, so run both together.
+    const onchainP = this.client.confidentialBalance(this.address);
+    onchainP.catch(() => undefined);
     try {
       state = await this.engine.sync();
     } catch (e) {
       if (e instanceof StateDivergedError) health = "diverged";
       else if (e instanceof StateUnverifiedError) health = "unverified";
-      else throw e;
-      state = await this.engine.current();
+      else {
+        // Event history can fail (an old cursor aged out of the RPC window, a gateway hiccup). If this account's
+        // on-chain private balance is still exactly what the saved state opens to, the saved balance is correct.
+        const saved = await this.engine.current().catch(() => null);
+        const report = saved ? await this.engine.verifyAgainstChain().catch(() => null) : null;
+        if (!saved || !report?.ok) throw e;
+        health = "unverified";
+        state = saved;
+      }
     }
-    const onchain = await this.client.confidentialBalance(this.address);
+    const onchain = await onchainP;
     return { registered: !!onchain, auditorId: onchain?.auditorId ?? null, spendable: state.spendable.v, pending: state.receiving.v, health, syncedLedger: state.syncedLedger };
   }
 

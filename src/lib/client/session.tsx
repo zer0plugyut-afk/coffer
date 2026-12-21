@@ -1,6 +1,6 @@
 "use client";
 
-import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BORROW_TOKENS, DEFAULT_TOKENS, DEPLOYED_LEDGER, EARN_TOKENS, type TokenInfo } from "@/lib/config";
 import { CofferWallet, chainClient, friendlyError, type PrivateAccount, type PrivateView } from "./engine";
@@ -46,6 +46,15 @@ type Session = {
   lockSafe: (address: string) => void;
   restoreDone: Record<string, boolean>;
 };
+
+/** True when this tab already holds the Varial-derived confidential key for a token (reopening it needs no signature). */
+function hasSessionKey(token: string, address: string): boolean {
+  try {
+    return !!sessionStorage.getItem(`coffer:sk:${token}:${address}`);
+  } catch {
+    return false;
+  }
+}
 
 const Ctx = createContext<Session | null>(null);
 const LS = {
@@ -216,9 +225,15 @@ function SessionProvider({ children }: { children: ReactNode }) {
   );
   const unlock = useCallback(() => unlockToken(DEFAULT_TOKENS[0]!.contract), [unlockToken]);
 
-  // A test key unlocks on its own: no prompts needed.
+  // A test key unlocks on its own: no prompts needed. Varial Wallet keys already signed in this tab are kept in
+  // sessionStorage, so every token opened earlier in this tab reopens on reload without asking again.
   useEffect(() => {
-    if (signer?.kind === "burner") for (const t of [...DEFAULT_TOKENS, ...BORROW_TOKENS]) if (!walletsRef.current[t.contract] && !unlockRef.current[t.contract]) void unlockToken(t.contract);
+    if (!signer) return;
+    const tokens = [...new Map([...DEFAULT_TOKENS, ...BORROW_TOKENS, ...EARN_TOKENS].map((t) => [t.contract, t])).values()];
+    for (const t of tokens) {
+      if (walletsRef.current[t.contract] || t.contract in unlockRef.current) continue;
+      if (signer.kind === "burner" || hasSessionKey(t.contract, signer.publicKey)) void unlockToken(t.contract);
+    }
   }, [signer, wallets, unlockToken]);
 
   const value = useMemo<Session>(
@@ -393,24 +408,86 @@ export function useTransferAmounts(account: PrivateAccount | null) {
   });
 }
 
+/** Last balances read for each account and token, so pages show them right away while a fresh read runs. */
+type StoredView = Omit<PrivateView, "spendable" | "pending"> & { spendable: string; pending: string };
+const viewCacheKey = (address: string, token: string) => `coffer:view:${address}:${token}`;
+function loadCachedView(address: string, token: string): PrivateView | undefined {
+  try {
+    const raw = localStorage.getItem(viewCacheKey(address, token));
+    if (!raw) return undefined;
+    const v = JSON.parse(raw) as StoredView;
+    return { ...v, spendable: BigInt(v.spendable), pending: BigInt(v.pending) };
+  } catch {
+    return undefined;
+  }
+}
+function saveCachedView(address: string, token: string, v: PrivateView) {
+  try {
+    localStorage.setItem(viewCacheKey(address, token), JSON.stringify({ ...v, spendable: v.spendable.toString(), pending: v.pending.toString() }));
+  } catch {}
+}
+
+async function readView(address: string, token: string, read: () => Promise<PrivateView>): Promise<PrivateView> {
+  const v = await read();
+  saveCachedView(address, token, v);
+  return v;
+}
+
 /** The unlocked private balance (synced from chain events and checked against the on-chain commitments). */
 export function usePrivateView(token: string = DEFAULT_TOKENS[0]!.contract) {
   const { wallets } = useSession();
   const wallet = wallets[token] ?? null;
-  return useQuery<PrivateView>({ queryKey: ["private", token, wallet?.address], enabled: !!wallet, queryFn: () => wallet!.view(), refetchInterval: 20_000 });
+  const address = wallet?.address;
+  return useQuery<PrivateView>({
+    queryKey: ["private", token, address],
+    enabled: !!wallet,
+    queryFn: () => readView(address!, token, () => wallet!.view()),
+    placeholderData: () => (address ? loadCachedView(address, token) : undefined),
+    refetchInterval: 20_000,
+  });
 }
 
-export function usePrivateViews() {
+export type PrivateViewsResult = {
+  /** Balances read so far, per token. Each token appears as soon as its own read finishes. */
+  data: Record<string, PrivateView> | undefined;
+  isLoading: boolean;
+  /** Tokens whose latest read failed (and have no earlier balance to show). */
+  failed: Record<string, boolean>;
+  /** Try the failed reads again. */
+  retry: () => void;
+};
+
+/**
+ * Private views of every unlocked personal token, loaded independently per token: a slow or failing token
+ * never holds back or hides the others. Shares its cache with usePrivateView.
+ */
+export function usePrivateViews(): PrivateViewsResult {
   const { wallets } = useSession();
-  const key = Object.keys(wallets).sort().join(",");
-  return useQuery({
-    queryKey: ["private-all", key],
-    enabled: key.length > 0,
-    refetchInterval: 20_000,
-    queryFn: async () => {
-      const out: Record<string, PrivateView> = {};
-      await Promise.all(Object.entries(wallets).map(async ([t, w]) => { out[t] = await w.view(); }));
-      return out;
+  const entries = Object.entries(wallets).sort(([a], [b]) => a.localeCompare(b));
+  return useQueries({
+    queries: entries.map(([t, w]) => ({
+      queryKey: ["private", t, w.address],
+      queryFn: () => readView(w.address, t, () => w.view()),
+      placeholderData: () => loadCachedView(w.address, t),
+      refetchInterval: 20_000,
+    })),
+    combine: (results): PrivateViewsResult => {
+      const data: Record<string, PrivateView> = {};
+      const failed: Record<string, boolean> = {};
+      let any = false;
+      results.forEach((r, i) => {
+        const t = entries[i]![0];
+        if (r.data) {
+          data[t] = r.data;
+          any = true;
+        } else if (r.isError) failed[t] = true;
+      });
+      return {
+        data: any ? data : undefined,
+        isLoading: results.some((r) => r.isLoading),
+        failed,
+        retry: () => results.forEach((r) => { if (r.isError) void r.refetch(); }),
+      };
     },
   });
 }

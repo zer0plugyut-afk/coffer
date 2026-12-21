@@ -72,6 +72,11 @@ function usePrivate(ws: Workspace): {
   unlocked: boolean;
   mine: boolean;
   loading: boolean;
+  /** Personal wallet only: whether this token's private key is open in this tab. */
+  opened?: (token: string) => boolean;
+  /** Tokens whose balance read failed. */
+  failed?: Record<string, boolean>;
+  retry?: () => void;
 } {
   const { wallet, wallets } = useSession();
   const safe = useSafe(ws.kind === "safe" ? ws.address : null);
@@ -80,7 +85,10 @@ function usePrivate(ws: Workspace): {
   if (ws.kind === "wallet") {
     const accounts: Record<string, PrivateAccount> = {};
     for (const [t, w] of Object.entries(wallets)) accounts[t] = w.account;
-    return { account: wallet?.account ?? null, views: walletAll.data, accounts, unlocked: !!wallet, mine: true, loading: walletAll.isLoading };
+    return {
+      account: wallet?.account ?? null, views: walletAll.data, accounts, unlocked: Object.keys(wallets).length > 0, mine: true, loading: walletAll.isLoading,
+      opened: (t) => !!wallets[t], failed: walletAll.failed, retry: walletAll.retry,
+    };
   }
   const accounts: Record<string, PrivateAccount> = {};
   if (safe.session) for (const t of DEFAULT_TOKENS) accounts[t.contract] = safe.session.accountFor(t.contract);
@@ -168,6 +176,39 @@ function RevealAllButton({ ws, asButton }: { ws: Workspace; asButton?: boolean }
     <button type="button" onClick={onClick} className="inline-flex cursor-pointer items-center gap-1.5 text-[13px] text-muted hover:text-ink">
       <Icon name="eye" size={15} /> Reveal all
     </button>
+  );
+}
+
+/** A token whose private key isn't open in this tab yet (Varial Wallet asks for a signature the first time). */
+function TokenUnlockButton({ token }: { token: string }) {
+  const { unlockToken, signer } = useSession();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const go = async () => {
+    setErr(null);
+    setBusy(true);
+    try {
+      const w = await unlockToken(token);
+      if (!w) setErr("Couldn't unlock this balance.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <span className="inline-flex min-w-0 flex-wrap items-center justify-end gap-2" title={signer?.kind === "varial" ? "Varial Wallet asks you to sign a short message twice. Nothing is sent." : undefined}>
+      <span className="inline-flex items-center gap-1.5 text-[14px] text-muted"><Icon name="lock" size={14} /> Locked</span>
+      <Button variant="dark" size="sm" icon="lock-key" loading={busy} onClick={() => void go()}>Unlock</Button>
+      {err && <StatusNote tone="err" className="w-full">{err}</StatusNote>}
+    </span>
+  );
+}
+
+function ReadFailed({ retry }: { retry?: () => void }) {
+  return (
+    <span className="inline-flex items-center gap-2">
+      <span className="text-[14px] text-muted">Couldn&apos;t read</span>
+      {retry && <Button size="sm" icon="refresh" onClick={retry}>Retry</Button>}
+    </span>
   );
 }
 
@@ -491,6 +532,8 @@ function Home({ ws, subject }: { ws: Workspace; subject: string }) {
                 priv.mine || !isWallet ? <UnlockCta ws={ws} /> : <span className="inline-flex items-center gap-2 text-[15px] text-ink/70"><Icon name="lock" size={16} /> {registered ? "Encrypted. Only this Safe's co-signers can read it." : "No private balance yet."}</span>
               ) : views ? (
                 <BalanceChips ws={ws} items={DEFAULT_TOKENS.map((t) => { const v = views[t.contract]; const reg = acct.data?.confidential.find((c) => c.token === t.contract)?.registered; return { id: `total:${t.symbol}`, symbol: t.symbol, token: (v ? !v.registered : reg === false) ? t.contract : undefined, value: v ? (v.registered ? fmtAmount(v.spendable + v.pending) : null) : reg === false ? null : "…" }; })} />
+              ) : priv.failed && Object.keys(priv.failed).length > 0 ? (
+                <ReadFailed retry={priv.retry} />
               ) : (
                 <span className="text-[14px] text-muted">Reading the private balances…</span>
               )
@@ -682,7 +725,11 @@ function AssetTable({ ws, subject }: { ws: Workspace; subject: string }) {
                 ? priv.mine || ws.kind !== "wallet"
                   ? { spendable: <UnlockCta ws={ws} compact />, pending: dash }
                   : { spendable: muted(registered ? "Encrypted" : "Not set up"), pending: dash }
-                : !views || (!pv && registered !== false)
+                : ws.kind === "wallet" && priv.opened && !priv.opened(t.contract)
+                  ? { spendable: <TokenUnlockButton token={t.contract} />, pending: dash }
+                : !pv && priv.failed?.[t.contract]
+                  ? { spendable: <ReadFailed retry={priv.retry} />, pending: dash }
+                : !pv && registered !== false
                   ? { spendable: muted("Reading…"), pending: muted("Reading…") }
                   : !pv?.registered
                     ? { spendable: <SetupButton ws={ws} token={t.contract} />, pending: dash }
