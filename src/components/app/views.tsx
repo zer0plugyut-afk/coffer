@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AUDITOR_ID, BORROW_USDC_TOKEN, CONTRACTS, DEFAULT_TOKENS, OPERATOR, fmtAmount, isG, short, tokenByContract, type TokenInfo } from "@/lib/config";
 import { friendlyError, type Phase, type PrivateAccount, type PrivateView } from "@/lib/client/engine";
 import { burnerSecret } from "@/lib/client/signers";
+import { passkeyRecoverySecret, removePasskeyWallet } from "@/lib/client/passkey-wallet";
 import {
   useAccountInfo, usePrivateViews, useRefreshAll, useSafe, useSafePrivateViews, useSession, useTokens, useTransferAmounts, type IndexedEvent,
 } from "@/lib/client/session";
@@ -29,6 +30,8 @@ import { BorrowView } from "./borrow";
 import { fetchBorrow } from "@/lib/client/borrow";
 import type { BorrowLoan, LoanEvent } from "@/lib/borrow-core";
 
+const signerLabel = (kind?: string) => (kind === "burner" ? "Test key in this browser" : kind === "passkey" ? "Passkey wallet" : "Varial Wallet");
+
 export type Tab = "home" | "assets" | "transactions" | "swap" | "earn" | "borrow" | "address-book" | "auditor" | "settings";
 
 /** Picks the account the workspace looks at, then the tab. */
@@ -43,7 +46,7 @@ export function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
       <div className="pt-10">
         <PageTitle>Personal wallet</PageTitle>
         <Card className="max-w-[520px] p-6">
-          <p className="text-[15px] leading-6 text-ink/70">Connect Varial Wallet, or use a test key saved in this browser, to open your confidential wallet on Stellar Testnet.</p>
+          <p className="text-[15px] leading-6 text-ink/70">Connect Varial Wallet, create a wallet with a passkey, or use a test key saved in this browser, to open your confidential wallet on Stellar Testnet.</p>
           <div className="mt-5">
             <ConnectButton size="lg" variant="primary" />
           </div>
@@ -519,7 +522,7 @@ function Home({ ws, subject }: { ws: Workspace; subject: string }) {
             <AccountAvatar seed={subject} size={44} />
             <div className="min-w-0">
               <div className="flex items-center gap-2 text-[15px]">
-                {isWallet ? (signer?.kind === "burner" ? "Test key in this browser" : "Varial Wallet") : "Confidential Safe"}
+                {isWallet ? signerLabel(signer?.kind) : "Confidential Safe"}
                 {!isWallet && safe.threshold ? <Badge tone="green">{safe.threshold} of {safe.owners.length}</Badge> : null}
               </div>
               <Addr value={subject} />
@@ -969,10 +972,11 @@ function SafeSettings({ ws }: { ws: Workspace }) {
 }
 
 function Settings({ subject }: { subject: string }) {
-  const { signer, wallet, forgetTestKey, disconnect } = useSession();
+  const { signer, wallet, forgetTestKey, disconnect, lockPasskey } = useSession();
   const acct = useAccountInfo(subject);
   const [shown, setShown] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
+  const [pkConfirm, setPkConfirm] = useState(false);
   const conf = acct.data?.confidential[0];
   return (
     <div className="pt-8">
@@ -982,18 +986,23 @@ function Settings({ subject }: { subject: string }) {
           <SectionTitle>Account</SectionTitle>
           <Addr value={subject} n={8} />
           <div className="mt-3 space-y-1 text-[14px] text-ink/70">
-            <div>Signed in with: {signer?.kind === "burner" ? "Test key in this browser" : "Varial Wallet"}</div>
+            <div>Signed in with: {signerLabel(signer?.kind)}</div>
             <div>Private balance: {conf?.registered ? "set up" : "not set up"}</div>
             <div>Auditor ID: {conf?.auditorId ?? AUDITOR_ID}</div>
           </div>
-          <Button size="sm" icon="logout" className="mt-5" onClick={disconnect}>Disconnect</Button>
+          {signer?.kind === "passkey" ? (
+            <Button size="sm" icon="lock" className="mt-5" onClick={lockPasskey}>Lock wallet</Button>
+          ) : (
+            <Button size="sm" icon="logout" className="mt-5" onClick={disconnect}>Disconnect</Button>
+          )}
         </Card>
         <Card className="p-5 sm:p-6">
           <SectionTitle>Back up your keys</SectionTitle>
-          <StatusNote tone="warn">Anyone with these keys can read your private balance{signer?.kind === "burner" ? " and spend it" : ""}. Never share them. Keep a copy somewhere safe.</StatusNote>
+          <StatusNote tone="warn">Anyone with these keys can read your private balance{signer?.kind === "burner" || signer?.kind === "passkey" ? " and spend it" : ""}. Never share them. Keep a copy somewhere safe.</StatusNote>
           <div className="mt-4 flex flex-wrap gap-2">
             <Button size="sm" icon="key" disabled={!wallet} onClick={() => setShown(wallet!.exportKey())}>Show private-balance key</Button>
             {signer?.kind === "burner" && <Button size="sm" icon="key" onClick={() => setShown(burnerSecret())}>Show test account key</Button>}
+            {signer?.kind === "passkey" && <Button size="sm" icon="key" onClick={() => setShown(passkeyRecoverySecret(signer))}>Back up recovery key</Button>}
           </div>
           {!wallet && <p className="mt-2 text-[12px] text-muted">Unlock your private balance first to back up its key.</p>}
           {shown && (
@@ -1004,6 +1013,24 @@ function Settings({ subject }: { subject: string }) {
             </div>
           )}
         </Card>
+        {signer?.kind === "passkey" && (
+          <Card className="p-5 sm:p-6 md:col-span-2">
+            <SectionTitle>Passkey wallet</SectionTitle>
+            <p className="text-[14px] leading-5 text-ink/70">This wallet is saved securely on this device and unlocks with your passkey. Locking it removes the unlocked key from memory until you unlock it again.</p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button size="sm" icon="lock" onClick={lockPasskey}>Lock wallet</Button>
+              {pkConfirm ? (
+                <>
+                  <Button size="sm" variant="danger" icon="trash" onClick={() => (removePasskeyWallet(), lockPasskey(), setPkConfirm(false))}>Yes, remove it</Button>
+                  <Button size="sm" onClick={() => setPkConfirm(false)}>Cancel</Button>
+                </>
+              ) : (
+                <Button size="sm" variant="danger" icon="trash" onClick={() => setPkConfirm(true)}>Remove passkey wallet</Button>
+              )}
+            </div>
+            {pkConfirm && <p className="mt-2 text-[12px] text-muted">Removing it deletes the wallet from this browser. You can only restore it with its recovery key.</p>}
+          </Card>
+        )}
         {signer?.kind === "burner" && (
           <Card className="p-5 sm:p-6 md:col-span-2">
             <SectionTitle>Test key</SectionTitle>

@@ -12,11 +12,11 @@ export default function Page() {
       <Steps
         items={[
           { title: "Open the app", body: <>Go to <A href="/app">the app</A> and press <B>Connect</B>.</> },
-          { title: "Choose how to sign in", body: <><B>Varial Wallet</B>: use the Varial Wallet browser extension, set to the Testnet network. Or <B>Use a test key</B>: Coffer makes a Stellar key that is saved only in this browser. It is handy for trying things out.</> },
+          { title: "Choose how to sign in", body: <><B>Varial Wallet</B>: use the Varial Wallet browser extension, set to the Testnet network. <B>Create wallet with passkey</B>: Coffer makes a Stellar wallet that you unlock with Face ID, Touch ID or your device passkey. It is saved securely on this device, and you can back up its recovery key. Or <B>Use a test key</B>: Coffer makes a Stellar key that is saved only in this browser. It is handy for trying things out.</> },
           { title: "See your accounts", body: <>The <B>Your Accounts &amp; Safes</B> page shows your personal wallet and any Safes you use. Open your personal wallet to continue.</> },
         ]}
       />
-      <Callout tone="warn" title="Test keys live in this browser">If you clear your browser data, a test key is gone unless you saved it. Back it up in <B>Settings</B>. See <A href="/docs/faq">FAQ &amp; Key Safety</A>.</Callout>
+      <Callout tone="warn" title="Test keys and passkey wallets live in this browser">If you clear your browser data, a test key or passkey wallet is gone unless you saved its key. Back it up in <B>Settings</B>. See <A href="/docs/faq">FAQ &amp; Key Safety</A>.</Callout>
 
       <H2>Get test tokens</H2>
       <p>
@@ -35,7 +35,7 @@ export default function Page() {
       </p>
       <UL>
         <li>Nothing is sent to the network and no fee is paid.</li>
-        <li>With Varial Wallet you sign twice; with a test key it happens on its own.</li>
+        <li>With Varial Wallet you sign twice; with a test key or a passkey wallet it happens on its own.</li>
         <li>The same wallet always opens the same private balance, so you don&apos;t need to store this key separately.</li>
       </UL>
 

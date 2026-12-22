@@ -60,7 +60,7 @@ export function EarnView({ subject }: { subject: string }) {
     await unlockToken(shareT.contract);
   };
   useEffect(() => {
-    if (signer?.kind === "burner" && !unlocked) void unlockEarn();
+    if ((signer?.kind === "burner" || signer?.kind === "passkey") && !unlocked) void unlockEarn();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signer?.kind, unlocked]);
 

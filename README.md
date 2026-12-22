@@ -39,7 +39,7 @@ Coffer gives two ways to hold private funds on Stellar Testnet:
 
 The two work together. A personal wallet can shield funds straight into a Safe, any wallet can send privately to a Safe, and Safes can send privately to wallets or to other Safes.
 
-You sign in with the Varial Wallet browser extension (set to Testnet) or with a test key that Coffer creates and keeps only in your browser.
+You sign in with the Varial Wallet browser extension (set to Testnet), with a passkey wallet that Coffer creates and keeps encrypted in your browser, or with a test key that Coffer creates and keeps only in your browser.
 
 ## Features
 
@@ -66,7 +66,8 @@ Other wallet features:
 - **Hide and reveal amounts.** Private amounts are blurred until you reveal them with the eye button, or with Reveal all.
 - **Transactions** lists setup, shields, merges, private payments, unshields, and Borrow actions (opening a loan, collateral top-ups, repayments and loan payouts) with their venue. Private payment amounts are decrypted on your device. Times are shown in the viewer's own time zone.
 - **Address book** saves names for addresses you use often.
-- **Settings** lets you back up a test key or show your private-balance key.
+- **Settings** lets you back up a test key or a passkey wallet's recovery key, or show your private-balance key.
+- **Passkey wallet.** Create a Stellar wallet in the browser and unlock it with Face ID, Touch ID or a device passkey, or import an existing secret key into one. Wallets can be locked from the wallet menu and removed from Settings.
 
 ### Confidential Safe
 
@@ -262,6 +263,17 @@ Coffer uses plain names in the app. Each one matches a call on the OpenZeppelin 
 | Unshield | `withdraw` |
 | Private Send (Send privately) | `confidential_transfer` |
 | Move to spendable (Merge pending) | `merge` |
+
+### Passkey wallet
+
+The Connect dialog offers **Create wallet with passkey** next to Varial Wallet and the browser test key. It is a normal Stellar `G…` account, so it works with every Coffer feature: the faucet, fees, the confidential key derived from a SEP-53 signature, Shield, Send, Unshield, Swap, Earn, Borrow and Safe co-signing.
+
+- **Create.** Coffer generates a Stellar keypair (`Keypair.random()`) and registers a discoverable WebAuthn passkey with `userVerification: "required"`, requesting the `prf` extension with a fixed app-scoped salt (SHA-256 of `coffer.passkey.wallet.v1`). If creation reports PRF enabled but returns no output, Coffer asks for one assertion with `prf.eval`.
+- **PRF mode.** The 32-byte PRF output is passed through HKDF-SHA256 (random 16-byte salt, info `coffer-passkey-aes-gcm`) to an AES-256-GCM key, which encrypts the `S…` secret with a fresh 12-byte IV. The additional data binds the ciphertext to the public key and mode.
+- **Passcode fallback.** If the authenticator does not support PRF, or WebAuthn is unavailable, Coffer asks for a passcode of at least 6 characters and derives the AES-256-GCM key with PBKDF2-SHA256 (600,000 iterations, random 16-byte salt). When a passkey was registered, unlocking still requires that passkey assertion before the passcode is accepted.
+- **Storage.** Only the encrypted vault (`credentialId`, `publicKey`, `salt`, `iv`, `ciphertext`, `mode`) is written to `localStorage` under `coffer:passkey`. The decrypted secret is kept in memory for the session and wiped on lock or disconnect. Unlike the test key, the derived confidential keys of a passkey wallet are cached in `sessionStorage`, not `localStorage`. After a reload the wallet starts locked and is not restored silently.
+- **Backup and recovery.** The recovery key can be shown right after creation, from **Back up key** in the wallet menu, or in Settings. An existing `S…` secret can be imported into a passkey-locked wallet. Replacing or removing the saved wallet asks for confirmation.
+- **Code.** `src/lib/client/passkey-crypto.ts` (crypto, storage, WebAuthn), `src/lib/client/passkey-wallet.ts` (flows and the `passkey` signer) and `src/components/app/passkey.tsx` (dialog steps). Crypto tests: `node --experimental-strip-types scripts/test-passkey.mjs`.
 
 ## Architecture
 
@@ -502,7 +514,7 @@ coffer/
 │   │   └── page.tsx            # landing page
 │   ├── components/             # UI components
 │   └── lib/
-│       ├── client/             # wallet engine, proving, Safes, signers, viewing keys
+│       ├── client/             # wallet engine, proving, Safes, signers, passkey wallet, viewing keys
 │       ├── server/             # SQLite, indexer, chain access, Safes, proofs, prices, Earn, Borrow
 │       ├── config.ts
 │       ├── deployment.json     # Testnet addresses
@@ -541,7 +553,7 @@ The in-app docs are GitBook style, with one page per topic in the sidebar and Pr
 | --- | --- |
 | App | Next.js 16, React 19, TypeScript, Tailwind CSS 4 |
 | UI | Radix UI (dialog, dropdown menu, select), Phosphor icons, TanStack Query, qrcode.react |
-| Stellar | `@stellar/stellar-sdk`, Varial Wallet (`@stellar/varial-sdk`), Soroban |
+| Stellar | `@stellar/stellar-sdk`, Varial Wallet (`@stellar/varial-sdk`), WebAuthn passkeys, Soroban |
 | Confidential tokens | OpenZeppelin stellar-confidential 0.8.0, `stellar-confidential-token-sdk`, bb.js (UltraHonk) |
 | DeFi venues | Blend (Earn and Borrow), DeFindex (Earn), XOXNO Lending (Borrow), all on Stellar Testnet |
 | Storage | SQLite (`node:sqlite`) |

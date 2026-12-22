@@ -1,6 +1,6 @@
 import { A, B, Callout, DocPage, H2, H3, Table } from "@/components/docs/doc-page";
 
-export const metadata = { title: "FAQ & Key Safety · Coffer (Wallet) Docs", description: "Backing up keys, browser test keys vs. Varial Wallet, and Testnet scope." };
+export const metadata = { title: "FAQ & Key Safety · Coffer (Wallet) Docs", description: "Backing up keys, browser test keys, passkey wallets vs. Varial Wallet, and Testnet scope." };
 
 import type React from "react";
 
@@ -17,17 +17,22 @@ export default function Page() {
       <H3>Who can see my keys?</H3>
       <p>Your private keys stay in your browser. Coffer&apos;s servers only store the locked form of a Safe&apos;s keys.</p>
 
-      <H2>Browser test key or Varial Wallet</H2>
+      <H2>Browser test key, passkey wallet or Varial Wallet</H2>
       <Table
-        head={["", "Test key in this browser", "Varial Wallet"]}
+        head={["", "Test key in this browser", "Passkey wallet", "Varial Wallet"]}
         rows={[
-          ["Where the key lives", "Only in this browser", "In the Varial Wallet extension"],
-          ["Approving transactions", "Signed automatically", "You approve each request in Varial Wallet"],
-          ["Unlocking the private balance", "Automatic", "Sign a short message twice"],
-          ["Backup", "Settings → Show test account key", "Your Varial Wallet recovery phrase"],
+          ["Where the key lives", "Only in this browser", "Saved securely on this device, locked by your passkey", "In the Varial Wallet extension"],
+          ["Opening it", "Opens straight away", "Unlock with Face ID, Touch ID or your device passkey", "Connect the extension"],
+          ["Approving transactions", "Signed automatically", "Signed automatically while unlocked", "You approve each request in Varial Wallet"],
+          ["Unlocking the private balance", "Automatic", "Automatic", "Sign a short message twice"],
+          ["Backup", "Settings → Show test account key", "Settings → Back up recovery key", "Your Varial Wallet recovery phrase"],
         ]}
       />
       <p>If you forget a test key in Settings, it is removed from this browser and can&apos;t be restored unless you saved it.</p>
+      <H3>What if my device can&apos;t fully protect the wallet with a passkey?</H3>
+      <p>Coffer asks you to choose a short passcode instead. If your device made a passkey, you still confirm with it before entering the passcode. Keep the passcode somewhere safe, together with your recovery key.</p>
+      <H3>How do I use my passkey wallet on another device?</H3>
+      <p>Back up the recovery key, then on the other device open <B>Connect</B>, choose the passkey wallet, and pick <B>Import a recovery key</B>. You can lock the wallet at any time from the wallet menu.</p>
 
       <H2>Tokens</H2>
       <H3>Which tokens does Coffer support?</H3>

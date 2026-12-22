@@ -77,7 +77,7 @@ export function BorrowView({ subject }: { subject: string }) {
     await unlockToken(BORROW_USDC_TOKEN.contract);
   };
   useEffect(() => {
-    if (signer?.kind === "burner" && !unlocked) void unlockBorrow();
+    if ((signer?.kind === "burner" || signer?.kind === "passkey") && !unlocked) void unlockBorrow();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signer?.kind, unlocked]);
 

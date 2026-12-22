@@ -5,6 +5,8 @@ import { short } from "@/lib/config";
 import { friendlyError } from "@/lib/client/engine";
 import { useAccountInfo, useRefreshAll, useSession } from "@/lib/client/session";
 import { varialInstalled } from "@/lib/client/signers";
+import { hasPasskeyWallet, loadVault } from "@/lib/client/passkey-wallet";
+import { PasskeyFlow } from "./passkey";
 import { Dropdown, DropItem, DropLabel, DropSep, Modal } from "../kite/extra";
 import { Icon } from "../kite/icons";
 import { Button, StatusNote } from "../kite/ui";
@@ -22,14 +24,24 @@ export function ConnectButton({ size = "md", variant = "dark" }: { size?: "sm" |
   );
 }
 
-export function ConnectModal({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+export function ConnectModal({ open, onOpenChange, start }: { open: boolean; onOpenChange: (o: boolean) => void; start?: "passkey" | "passkey-backup" }) {
   const { connect } = useSession();
+  const [view, setView] = useState<"choices" | "passkey">(start?.startsWith("passkey") ? "passkey" : "choices");
+  const [hasPasskey, setHasPasskey] = useState(false);
+  const [passkeyNeedsPasskey, setPasskeyNeedsPasskey] = useState(true);
   const [busy, setBusy] = useState<"varial" | "burner" | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [hasVarial, setHasVarial] = useState<boolean | null>(null);
   useEffect(() => {
-    if (open) void varialInstalled().then(setHasVarial);
-  }, [open]);
+    if (open) {
+      void varialInstalled().then(setHasVarial);
+      setView(start?.startsWith("passkey") ? "passkey" : "choices");
+      setErr(null);
+      const v = loadVault();
+      setHasPasskey(!!v && hasPasskeyWallet());
+      setPasskeyNeedsPasskey(!v || !!v.credentialId);
+    }
+  }, [open, start]);
   const go = async (k: "varial" | "burner") => {
     setBusy(k);
     setErr(null);
@@ -44,8 +56,18 @@ export function ConnectModal({ open, onOpenChange }: { open: boolean; onOpenChan
   };
   return (
     <Modal open={open} onOpenChange={onOpenChange} title="Connect">
+      {view === "passkey" ? (
+        <PasskeyFlow onDone={() => onOpenChange(false)} onBack={start ? undefined : () => setView("choices")} start={start === "passkey-backup" ? "backup" : undefined} />
+      ) : (
+      <>
       <p className="text-[14px] leading-5 text-muted">Coffer runs on Stellar Testnet. Pick how you want to sign.</p>
       <div className="mt-4 space-y-2">
+        <Choice
+          icon="proof"
+          title={hasPasskey ? "Passkey wallet" : "Create wallet with passkey"}
+          text={hasPasskey ? (passkeyNeedsPasskey ? "Unlock with Face ID, Touch ID or your device passkey." : "Unlock with your passcode.") : "Unlock with Face ID, Touch ID or your device passkey. Saved securely on this device."}
+          onClick={() => setView("passkey")}
+        />
         <Choice
           icon="wallet"
           logo
@@ -63,11 +85,13 @@ export function ConnectModal({ open, onOpenChange }: { open: boolean; onOpenChan
         </a>
       )}
       {err && <StatusNote tone="err" className="mt-4">{err}</StatusNote>}
+      </>
+      )}
     </Modal>
   );
 }
 
-function Choice({ icon, logo, title, text, onClick, busy, disabled }: { icon: "wallet" | "key"; logo?: boolean; title: string; text: string; onClick: () => void; busy?: boolean; disabled?: boolean }) {
+function Choice({ icon, logo, title, text, onClick, busy, disabled }: { icon: "wallet" | "key" | "proof"; logo?: boolean; title: string; text: string; onClick: () => void; busy?: boolean; disabled?: boolean }) {
   return (
     <button
       type="button"
@@ -92,7 +116,8 @@ function Choice({ icon, logo, title, text, onClick, busy, disabled }: { icon: "w
 
 /** Header wallet pill: address with copy, Testnet faucet, and switching/disconnecting. */
 export function WalletPill() {
-  const { signer, disconnect, ready } = useSession();
+  const { signer, disconnect, lockPasskey, ready } = useSession();
+  const [backupOpen, setBackupOpen] = useState(false);
   const acct = useAccountInfo(signer?.publicKey);
   const refresh = useRefreshAll();
   const [connectOpen, setConnectOpen] = useState(false);
@@ -125,11 +150,12 @@ export function WalletPill() {
             <AccountAvatar seed={a} size={28} />
             <span className="hidden max-w-[120px] truncate font-mono text-[12px] sm:block">{short(a, 4)}</span>
             {signer.kind === "burner" && <span className="hidden rounded-full bg-tail/25 px-1.5 py-0.5 text-[10px] text-tail-ink md:inline">Test key</span>}
+            {signer.kind === "passkey" && <span className="hidden rounded-full bg-tail/25 px-1.5 py-0.5 text-[10px] text-tail-ink md:inline">Passkey</span>}
             <Icon name="caret" size={14} className="text-ink/45" />
           </button>
         }
       >
-        <DropLabel>{signer.kind === "burner" ? "Test key in this browser · Testnet" : "Varial Wallet · Testnet"}</DropLabel>
+        <DropLabel>{signer.kind === "burner" ? "Test key in this browser · Testnet" : signer.kind === "passkey" ? "Passkey wallet · Testnet" : "Varial Wallet · Testnet"}</DropLabel>
         <div className="flex items-center gap-1 px-3 pb-2">
           <span className="min-w-0 flex-1 truncate font-mono text-[12px]" title={a}>
             {short(a, 8)}
@@ -143,12 +169,23 @@ export function WalletPill() {
         <DropItem icon="faucet" onSelect={() => void faucet()}>
           {fund.busy ? "Asking Friendbot…" : "Get test XLM (Friendbot)"}
         </DropItem>
+        {signer.kind === "passkey" && (
+          <DropItem icon="key" onSelect={() => setBackupOpen(true)}>
+            Back up key
+          </DropItem>
+        )}
         <DropItem icon="refresh" onSelect={() => setConnectOpen(true)}>
           Switch account
         </DropItem>
-        <DropItem icon="logout" onSelect={disconnect}>
-          Disconnect
-        </DropItem>
+        {signer.kind === "passkey" ? (
+          <DropItem icon="lock" onSelect={lockPasskey}>
+            Lock wallet
+          </DropItem>
+        ) : (
+          <DropItem icon="logout" onSelect={disconnect}>
+            Disconnect
+          </DropItem>
+        )}
       </Dropdown>
       {fund.note && (
         <div className="fixed right-4 bottom-4 z-50 max-w-[340px]">
@@ -163,6 +200,7 @@ export function WalletPill() {
         </div>
       )}
       <ConnectModal open={connectOpen} onOpenChange={setConnectOpen} />
+      <ConnectModal open={backupOpen} onOpenChange={setBackupOpen} start="passkey-backup" />
     </>
   );
 }

@@ -5,7 +5,7 @@ import { NETWORK } from "@/lib/config";
 
 /** A connected Stellar account that can sign transactions and SEP-53 messages. */
 export interface CofferSigner {
-  kind: "varial" | "burner";
+  kind: "varial" | "burner" | "passkey";
   publicKey: string;
   sign(txXdrBase64: string): Promise<string>;
   /** Raw ed25519 signature over the SEP-53 payload of `message`. */

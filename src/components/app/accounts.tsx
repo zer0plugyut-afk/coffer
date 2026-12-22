@@ -45,7 +45,7 @@ export function AccountsPage() {
               <AccountAvatar seed={signer.publicKey} size={48} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 text-[16px] tracking-[-0.02em]">
-                  Personal wallet <Badge>{signer.kind === "burner" ? "Test key" : "Varial Wallet"}</Badge>
+                  Personal wallet <Badge>{signer.kind === "burner" ? "Test key" : signer.kind === "passkey" ? "Passkey" : "Varial Wallet"}</Badge>
                 </div>
                 <div className="truncate font-mono text-[12px] text-muted">{short(signer.publicKey, 6)}</div>
               </div>

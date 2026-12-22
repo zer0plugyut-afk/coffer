@@ -7,6 +7,7 @@ import { CofferWallet, chainClient, friendlyError, type PrivateAccount, type Pri
 import { SafeSession, forgetSafeSecret, keyFromHash, type Proposal, type SafeRecord } from "./safe";
 import { fetchEvents, isDisclosableEvent } from "stellar-confidential-token-sdk";
 import { burnerSigner, forgetBurner, varialSigner, hasBurner, type CofferSigner } from "./signers";
+import { clearPasskeySessionKeys, lockPasskeySigner } from "./passkey-wallet";
 
 export type Contact = { address: string; name: string };
 type View = "Private" | "Public";
@@ -15,6 +16,10 @@ type Session = {
   signer: CofferSigner | null;
   ready: boolean;
   connect: (kind: "varial" | "burner") => Promise<void>;
+  /** Connect an unlocked passkey wallet. */
+  connectPasskey: (signer: CofferSigner) => void;
+  /** Lock the passkey wallet (wipes the decrypted key from memory) and disconnect. */
+  lockPasskey: () => void;
   disconnect: () => void;
   forgetTestKey: () => void;
   wallet: CofferWallet | null;
@@ -170,6 +175,15 @@ function SessionProvider({ children }: { children: ReactNode }) {
     })();
   }, []);
 
+  const signerRef = useRef(signer);
+  signerRef.current = signer;
+  const wipePasskey = () => {
+    const prev = signerRef.current;
+    if (prev?.kind === "passkey") {
+      lockPasskeySigner(prev);
+      clearPasskeySessionKeys(prev.publicKey);
+    }
+  };
   const resetWallet = useCallback(() => {
     for (const w of Object.values(walletsRef.current)) void w.destroy();
     setWallets({});
@@ -182,17 +196,29 @@ function SessionProvider({ children }: { children: ReactNode }) {
     async (kind: "varial" | "burner") => {
       const s = kind === "burner" ? burnerSigner(true) : await varialSigner(false);
       if (!s) return;
+      wipePasskey();
       resetWallet();
       setSigner(s);
       LS.set("coffer:conn", kind);
     },
     [resetWallet],
   );
+  const connectPasskey = useCallback(
+    (s: CofferSigner) => {
+      if (signerRef.current !== s) wipePasskey();
+      resetWallet();
+      setSigner(s);
+      LS.set("coffer:conn", "passkey");
+    },
+    [resetWallet],
+  );
   const disconnect = useCallback(() => {
+    wipePasskey();
     resetWallet();
     setSigner(null);
     LS.set("coffer:conn", null);
   }, [resetWallet]);
+  const lockPasskey = disconnect;
   const forgetTestKey = useCallback(() => {
     forgetBurner();
     disconnect();
@@ -232,13 +258,13 @@ function SessionProvider({ children }: { children: ReactNode }) {
     const tokens = [...new Map([...DEFAULT_TOKENS, ...BORROW_TOKENS, ...EARN_TOKENS].map((t) => [t.contract, t])).values()];
     for (const t of tokens) {
       if (walletsRef.current[t.contract] || t.contract in unlockRef.current) continue;
-      if (signer.kind === "burner" || hasSessionKey(t.contract, signer.publicKey)) void unlockToken(t.contract);
+      if (signer.kind === "burner" || signer.kind === "passkey" || hasSessionKey(t.contract, signer.publicKey)) void unlockToken(t.contract);
     }
   }, [signer, wallets, unlockToken]);
 
   const value = useMemo<Session>(
     () => ({
-      signer, ready, connect, disconnect, forgetTestKey, wallet, wallets, unlockToken, unlocking, unlockError, unlock,
+      signer, ready, connect, connectPasskey, lockPasskey, disconnect, forgetTestKey, wallet, wallets, unlockToken, unlocking, unlockError, unlock,
       view,
       setView: (v) => {
         setViewS(v);
@@ -290,7 +316,7 @@ function SessionProvider({ children }: { children: ReactNode }) {
         }),
       safeSessions, unlockSafe, restoreSafe, lockSafe, restoreDone,
     }),
-    [signer, ready, connect, disconnect, forgetTestKey, wallet, wallets, unlockToken, unlocking, unlockError, unlock, view, revealed, contacts, knownSafes, notes, safeSessions, unlockSafe, restoreSafe, lockSafe, restoreDone],
+    [signer, ready, connect, connectPasskey, lockPasskey, disconnect, forgetTestKey, wallet, wallets, unlockToken, unlocking, unlockError, unlock, view, revealed, contacts, knownSafes, notes, safeSessions, unlockSafe, restoreSafe, lockSafe, restoreDone],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
