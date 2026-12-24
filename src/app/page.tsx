@@ -78,8 +78,7 @@ function Hero() {
           </Rise>
           <Rise delay={120}>
             <h1 className="mt-6 text-[48px] leading-[0.95] font-medium tracking-[var(--tracking-display)] sm:text-[72px] lg:text-[84px]">
-              Keep your <WordRotate words={["balances", "payments", "savings", "payroll"]} /> private on <StellarMark className="mr-[0.12em] h-[0.72em] w-[0.72em] align-[-0.04em]" />
-                Stellar.
+              Keep your <WordRotate words={["balances", "payments", "savings", "payroll"]} /> private on Stellar.
             </h1>
           </Rise>
           <Rise delay={240}>
