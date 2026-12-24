@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, Coins, Eye, Fingerprint, GitMerge, Key, LockKey, SealCheck, ShieldCheck, Stack, Users, Vault, Wallet } from "@phosphor-icons/react/dist/ssr";
+import { ArrowRight, ArrowsLeftRight, Bank, BookOpen, Coins, Eye, Fingerprint, GitMerge, Key, LockKey, SealCheck, ShieldCheck, Stack, TrendUp, Users, Vault, Wallet } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Footer } from "@/components/footer";
@@ -37,6 +37,30 @@ export default function Home() {
   );
 }
 
+function StellarMark({ className = "h-[1.05em] w-[1.05em]" }: { className?: string }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src="/tokens/xlm.svg" alt="" aria-hidden className={`inline-block shrink-0 rounded-full align-[-0.12em] ${className}`} />;
+}
+
+function Brand({ src, name }: { src: string; name: string }) {
+  return (
+    <span className="inline-flex items-baseline gap-[0.3em] whitespace-nowrap">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt="" aria-hidden className="inline-block h-[1.05em] w-[1.05em] shrink-0 self-center rounded-full object-cover ring-1 ring-ink/[0.08]" />
+      <b className="font-semibold text-ink">{name}</b>
+    </span>
+  );
+}
+
+function Feature({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return (
+    <span className="inline-flex items-baseline gap-[0.25em] whitespace-nowrap">
+      <span aria-hidden className="inline-flex shrink-0 self-center text-tail-ink">{icon}</span>
+      <b className="font-semibold text-ink">{children}</b>
+    </span>
+  );
+}
+
 function Hero() {
   return (
     <section className="relative overflow-hidden pb-20">
@@ -49,17 +73,21 @@ function Hero() {
               <span className="grid h-6 w-6 place-items-center rounded-full bg-ink text-on-ink">
                 <LockKey size={13} weight="bold" />
               </span>
-              Private tokens on Stellar
+              Private tokens on <StellarMark /> Stellar
             </span>
           </Rise>
           <Rise delay={120}>
             <h1 className="mt-6 text-[48px] leading-[0.95] font-medium tracking-[var(--tracking-display)] sm:text-[72px] lg:text-[84px]">
-              Keep your <WordRotate words={["balances", "payments", "savings", "payroll"]} /> private on Stellar.
+              Keep your <WordRotate words={["balances", "payments", "savings", "payroll"]} /> private on <StellarMark className="mr-[0.12em] h-[0.72em] w-[0.72em] align-[-0.04em]" />
+                Stellar.
             </h1>
           </Rise>
           <Rise delay={240}>
             <p className="mt-6 max-w-[48ch] text-[18px] leading-[1.45] text-ink/70 sm:text-[20px]">
-              <b className="font-medium text-ink">Coffer (Wallet)</b> is a confidential wallet: a personal wallet, an M-of-N Safe with co-signers, private swaps with an auto-quoting maker, and native Stellar Earn on Blend and DeFindex. Amounts stay hidden from everyone but you, your co-signers and anyone you choose to show with the auditor view.
+              <b className="font-semibold text-ink">Coffer (Wallet)</b> is a confidential wallet on <Brand src="/tokens/xlm.svg" name="Stellar" />: a personal wallet, an M-of-N Safe with co-signers,{" "}
+              <Feature icon={<ArrowsLeftRight size="0.95em" weight="bold" />}>private swaps</Feature> with an auto-quoting maker,{" "}
+              <Feature icon={<TrendUp size="0.95em" weight="bold" />}>Earn</Feature> on <Brand src="/brand/blend.webp" name="Blend" /> and <Brand src="/brand/defindex.webp" name="DeFindex" />, and{" "}
+              <Feature icon={<Bank size="0.95em" weight="bold" />}>lending &amp; borrowing</Feature> on <Brand src="/brand/blend.webp" name="Blend" /> and <Brand src="/brand/xoxno.svg" name="XOXNO" />. Amounts stay hidden from everyone but you, your co-signers and anyone you choose to show with the auditor view.
             </p>
           </Rise>
           <Rise delay={360}>
