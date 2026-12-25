@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Footer } from "@/components/footer";
 import { HeroDemo } from "@/components/hero-demo";
+import { BorrowSection, EarnSection } from "@/components/landing-defi";
 import { InView, Rise, WordRotate } from "@/components/motion";
 import { SiteNav } from "@/components/site-nav";
 
@@ -27,6 +28,8 @@ export default function Home() {
       <Facts />
       <Features />
       <Ledger />
+      <EarnSection />
+      <BorrowSection />
       <How />
       <Compliance />
       <Under />

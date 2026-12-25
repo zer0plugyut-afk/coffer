@@ -16,6 +16,10 @@ export function Footer() {
         </nav>
         <p className="text-[13px] text-ink/45">Built for Stellar Hacks: Full Orbit. Runs on Stellar testnet.</p>
       </div>
+      {/* Oversized footer wordmark, cropped at the baseline like a printed masthead. */}
+      <div className="footer-wordmark" aria-hidden="true">
+        <span>Coffer</span>
+      </div>
     </footer>
   );
 }

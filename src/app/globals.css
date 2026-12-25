@@ -212,3 +212,40 @@ fieldset {
   from { opacity: 0; transform: translateY(-4px) scale(0.98); }
   to { opacity: 1; transform: none; }
 }
+
+/* Landing footer: oversized "Coffer" wordmark in Outfit extrabold, fading toward the bottom edge. */
+.footer-wordmark {
+  container-type: inline-size;
+  position: relative;
+  overflow: hidden;
+  user-select: none;
+  pointer-events: none;
+  padding: 0 0 0.5cqi;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+}
+.footer-wordmark span {
+  display: block;
+  margin-bottom: -0.17em;
+  text-align: center;
+  font-family: var(--font-sans);
+  font-weight: 800;
+  font-size: 27cqi;
+  line-height: 1;
+  letter-spacing: -0.06em;
+  white-space: nowrap;
+  color: transparent;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-ink) 20%, transparent) 0%,
+    color-mix(in srgb, var(--color-ink) 12%, transparent) 55%,
+    color-mix(in srgb, var(--color-ink) 5%, transparent) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+@media (max-width: 640px) {
+  .footer-wordmark span {
+    font-size: 28.5cqi;
+  }
+}
