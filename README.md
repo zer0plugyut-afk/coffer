@@ -9,6 +9,7 @@ Coffer runs on **Stellar Testnet only**. All tokens are test tokens with no valu
 
 ## Contents
 
+- [For Judges: Where to Look](#for-judges-where-to-look)
 - [Overview](#overview)
 - [Features](#features)
 - [Earn (Blend & DeFindex on Stellar Testnet)](#earn-blend--defindex-on-stellar-testnet)
@@ -25,6 +26,41 @@ Coffer runs on **Stellar Testnet only**. All tokens are test tokens with no valu
 - [Docs](#docs)
 - [Tech stack](#tech-stack)
 - [Credits](#credits)
+
+## For Judges: Where to Look
+
+| Area | What to look at |
+|---|---|
+| **Live app** | [coffer.up.railway.app](https://coffer.up.railway.app). Open [the wallet](https://coffer.up.railway.app/app) and pick **Test key in this browser** or **Create wallet with passkey**, then use the testnet faucet in **Add funds**. No extension is needed. |
+| **Confidential wallet and shielding** | Shield public XLM / USDC into private `cXLM` / `cUSDC`, merge pending funds, send privately and unshield. Balances are Pedersen commitments proven in the browser. UI: [`src/components/app/views.tsx`](src/components/app/views.tsx) and [`src/components/app/token-ui.tsx`](src/components/app/token-ui.tsx). Engine and proving: [`src/lib/client/engine.ts`](src/lib/client/engine.ts). |
+| **Passkey wallet** | Create and unlock a Stellar wallet with Face ID, Touch ID or a device passkey: [`src/lib/client/passkey-wallet.ts`](src/lib/client/passkey-wallet.ts), [`src/lib/client/passkey-crypto.ts`](src/lib/client/passkey-crypto.ts) and [`src/components/app/passkey.tsx`](src/components/app/passkey.tsx). |
+| **Confidential swaps** | Private RFQ swaps with an auto-quoting market maker, settled atomically by the Coffer Swap contract. Try [Swap](https://coffer.up.railway.app/app/wallet/swap). Contract: [`contracts/coffer-swap/src/lib.rs`](contracts/coffer-swap/src/lib.rs) and its [tests](contracts/coffer-swap/src/test.rs). Client: [`src/lib/client/swap.ts`](src/lib/client/swap.ts), [`src/lib/swap-core.ts`](src/lib/swap-core.ts), UI [`src/components/app/swap.tsx`](src/components/app/swap.tsx), maker bot [`scripts/maker-bot.mjs`](scripts/maker-bot.mjs). |
+| **Earn (Blend & DeFindex)** | Private `cXLM` deposits batched into Blend Testnet V2 or the DeFindex XLM vault, paid back as private `cBLEND` / `cDFX` shares. Try [Earn](https://coffer.up.railway.app/app/wallet/earn). Code: [`src/lib/earn-core.ts`](src/lib/earn-core.ts), [`src/lib/client/earn.ts`](src/lib/client/earn.ts), [`src/lib/server`](src/lib/server), UI [`src/components/app/earn.tsx`](src/components/app/earn.tsx), batcher [`scripts/earn-worker.mjs`](scripts/earn-worker.mjs). Details: [Earn](#earn-blend--defindex-on-stellar-testnet). |
+| **Lending & borrowing (Blend & XOXNO)** | Private loans against encrypted `cXLM` or Circle Testnet `cUSDC` collateral on Blend Testnet V2b or XOXNO Lending, with live LTV, health factor and liquidation price. Try [Borrow](https://coffer.up.railway.app/app/wallet/borrow). Code: [`src/lib/borrow-core.ts`](src/lib/borrow-core.ts), [`src/lib/client/borrow.ts`](src/lib/client/borrow.ts), UI [`src/components/app/borrow.tsx`](src/components/app/borrow.tsx), batcher [`scripts/borrow-worker.mjs`](scripts/borrow-worker.mjs). Details: [Borrow](#borrow-blend-v2b--xoxno-lending-on-stellar-testnet). |
+| **Confidential M-of-N Safe** | Shared Safe with co-signers, a signature queue and private balances. Create one at [Create a Safe](https://coffer.up.railway.app/app/new). Contract: [`contracts/coffer-safe/src/lib.rs`](contracts/coffer-safe/src/lib.rs) and its [tests](contracts/coffer-safe/src/test.rs). Client: [`src/lib/client/safe.ts`](src/lib/client/safe.ts), [`src/lib/safe-core.ts`](src/lib/safe-core.ts), UI [`src/components/app/safe-ui.tsx`](src/components/app/safe-ui.tsx). |
+| **Auditor view and selective disclosure** | Read-only viewing links and single-payment proofs, in [Auditor & Proofs](https://coffer.up.railway.app/app/wallet/auditor). Code: [`src/lib/client/auditor.ts`](src/lib/client/auditor.ts), [`src/lib/client/viewing.ts`](src/lib/client/viewing.ts), [`src/lib/client/disclosure.ts`](src/lib/client/disclosure.ts), viewing page [`src/app/view/[address]/page.tsx`](src/app/view/[address]/page.tsx). |
+| **Deployed contracts** | All Stellar Testnet addresses: [Deployed contracts and tokens](#deployed-contracts-and-tokens-stellar-testnet) and [Earn and Borrow contracts](#earn-and-borrow-contracts-stellar-testnet), from [`src/lib/deployment.json`](src/lib/deployment.json). |
+| **Docs** | [coffer.up.railway.app/docs](https://coffer.up.railway.app/docs). |
+
+Screenshots below are from the live app on Stellar Testnet, using a test wallet that shielded XLM and USDC, settled a confidential swap, deposited into Blend Earn and opened a private Blend loan.
+
+| Landing page | Wallet assets |
+|---|---|
+| ![Coffer landing page](docs/screenshots/landing-hero.png) | ![Assets with shielded balances](docs/screenshots/assets.png) |
+
+| Earn on the landing page | Lending & borrowing on the landing page |
+|---|---|
+| ![Earn section](docs/screenshots/landing-earn.png) | ![Lending and borrowing section](docs/screenshots/landing-borrow.png) |
+
+| Confidential swap, settled | Earn position on Blend |
+|---|---|
+| ![Settled confidential swap](docs/screenshots/swap.png) | ![Earn position](docs/screenshots/earn.png) |
+
+| Active private loan | Auditor & Proofs |
+|---|---|
+| ![Active private loan details](docs/screenshots/borrow.png) | ![Auditor and proofs](docs/screenshots/auditor.png) |
+
+![Landing page footer](docs/screenshots/landing-footer.png)
 
 ## Overview
 
@@ -502,8 +538,7 @@ coffer/
 │   ├── setup-borrow.mjs        # one-time Borrow setup (accounts, Circle Testnet cUSDC wrapper)
 │   ├── borrow-worker.mjs       # Borrow batcher: pooled collateral, loans, top-ups, repayments and shielded payouts
 │   ├── maker-bot.mjs           # market maker bot: auto-quotes and auto-settles swaps
-│   ├── e2e-maker-bot.mjs       # live test of the maker bot (timings)
-│   └── migrate-tidepool-tokens.mjs # set up cUSDC / cUSDT over Stellar Testnet USDC / USDT
+│   └── e2e-maker-bot.mjs       # live test of the maker bot (timings)
 ├── src/
 │   ├── app/
 │   │   ├── api/                # server API routes
