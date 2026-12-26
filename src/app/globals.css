@@ -301,10 +301,10 @@ fieldset {
 }
 [data-ind-ready] > .slide-ind {
   transition:
-    transform 420ms cubic-bezier(0.3, 1.25, 0.4, 1),
-    width 420ms cubic-bezier(0.3, 1.25, 0.4, 1),
-    height 420ms cubic-bezier(0.3, 1.25, 0.4, 1),
-    opacity 180ms ease;
+    transform 480ms cubic-bezier(0.32, 1.15, 0.45, 1),
+    width 480ms cubic-bezier(0.32, 1.15, 0.45, 1),
+    height 480ms cubic-bezier(0.32, 1.15, 0.45, 1),
+    opacity 220ms ease;
 }
 
 /* Button label slide-swap. */
@@ -355,9 +355,9 @@ fieldset {
   transform: scale(0.98);
 }
 
-/* Page entrance: header and top panels rise in with a short stagger. */
+/* Page entrance: header and top panels rise in with a soft stagger on every tab mount. */
 @keyframes coffer-rise {
-  from { opacity: 0; transform: translate3d(0, 10px, 0); }
+  from { opacity: 0; transform: translate3d(0, 14px, 0); }
   to { opacity: 1; transform: none; }
 }
 .page-enter {
@@ -365,17 +365,22 @@ fieldset {
 }
 .page-enter > *,
 .page-enter > div > * {
-  animation: coffer-rise 460ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: coffer-rise 750ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 .page-enter > div {
   animation: none;
 }
 .page-enter > :nth-child(2),
-.page-enter > div > :nth-child(2) { animation-delay: 50ms; }
+.page-enter > div > :nth-child(2) { animation-delay: 55ms; }
 .page-enter > :nth-child(3),
-.page-enter > div > :nth-child(3) { animation-delay: 100ms; }
+.page-enter > div > :nth-child(3) { animation-delay: 110ms; }
 .page-enter > :nth-child(n + 4),
-.page-enter > div > :nth-child(n + 4) { animation-delay: 150ms; }
+.page-enter > div > :nth-child(n + 4) { animation-delay: 165ms; }
+/* While a route view transition runs, it animates the content; skip the entrance so the two don't stack. */
+html.vt-page .page-enter > *,
+html.vt-page .page-enter > div > * {
+  animation: none;
+}
 
 /* Scroll reveal. */
 .reveal {
@@ -388,12 +393,14 @@ fieldset {
   transform: none;
 }
 
-/* Route switches: keep the app chrome still and crossfade the content. */
+/* Route switches: the chrome holds still while the old content lifts away and the new content rises in. */
 .app-topbar { view-transition-name: coffer-topbar; }
 .app-sidebar { view-transition-name: coffer-sidebar; }
+.app-main { view-transition-name: coffer-main; }
 ::view-transition-group(coffer-topbar),
 ::view-transition-group(coffer-sidebar) {
   animation: none;
+  z-index: 2;
 }
 ::view-transition-old(coffer-topbar),
 ::view-transition-old(coffer-sidebar) {
@@ -403,17 +410,21 @@ fieldset {
 ::view-transition-new(coffer-sidebar) {
   animation: none;
 }
-::view-transition-old(root) {
-  animation: vt-out 160ms ease both;
+html.vt-page::view-transition-old(root),
+html.vt-page::view-transition-new(root) {
+  animation: none;
 }
-::view-transition-new(root) {
-  animation: vt-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+::view-transition-old(coffer-main) {
+  animation: coffer-vt-out 240ms cubic-bezier(0.4, 0, 1, 1) both;
 }
-@keyframes vt-out {
-  to { opacity: 0; }
+::view-transition-new(coffer-main) {
+  animation: coffer-vt-in 420ms cubic-bezier(0.16, 1, 0.3, 1) 60ms both;
 }
-@keyframes vt-in {
-  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+@keyframes coffer-vt-out {
+  to { opacity: 0; transform: translate3d(0, -12px, 0); }
+}
+@keyframes coffer-vt-in {
+  from { opacity: 0; transform: translate3d(0, 24px, 0); }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -35,9 +35,9 @@ const NAV_BOTTOM: { seg: string; label: string; icon: IconName }[] = [{ seg: "/s
 export function AppShell({ children, ws }: { children: ReactNode; ws?: Workspace }) {
   const path = usePathname();
   const active = (seg: string) => (ws ? (seg === "" ? path === ws.base : path.startsWith(ws.base + seg)) : false);
-  const navRef = useSlidingIndicator<HTMLElement>([path, ws?.base, ws?.kind]);
-  const bottomRef = useSlidingIndicator<HTMLElement>([path, ws?.base]);
-  const mobileRef = useSlidingIndicator<HTMLElement>([path, ws?.base, ws?.kind]);
+  const navRef = useSlidingIndicator<HTMLElement>([path, ws?.base, ws?.kind], "sidebar");
+  const bottomRef = useSlidingIndicator<HTMLElement>([path, ws?.base], "sidebar-bottom");
+  const mobileRef = useSlidingIndicator<HTMLElement>([path, ws?.base, ws?.kind], "mobile-tabs");
   return (
     <WsCtx.Provider value={ws ?? null}>
       <div className="min-h-dvh overflow-x-clip bg-paper text-ink">
@@ -81,7 +81,7 @@ export function AppShell({ children, ws }: { children: ReactNode; ws?: Workspace
                 </nav>
               </div>
             )}
-            <main className="mx-auto w-full max-w-[1200px] px-4 pb-16 sm:px-8">{children}</main>
+            <main className="app-main mx-auto w-full max-w-[1200px] px-4 pb-16 sm:px-8">{children}</main>
           </div>
         </div>
       </div>

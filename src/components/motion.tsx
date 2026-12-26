@@ -127,16 +127,33 @@ const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffec
  * with data-active="true" (or .is-active). The hook writes --ind-x/y/w/h/o on the container so one
  * .slide-ind pill can glide to the active item. The first placement is instant (no slide-in on paint).
  */
-export function useSlidingIndicator<T extends HTMLElement = HTMLDivElement>(deps: readonly unknown[] = []) {
+type IndRect = { x: number; y: number; w: number; h: number; o: string };
+/** Last pill position per indicator id, kept across remounts so a remounted pill glides from where it was. */
+const lastIndicator = new Map<string, IndRect>();
+
+export function useSlidingIndicator<T extends HTMLElement = HTMLDivElement>(deps: readonly unknown[] = [], id?: string) {
   const ref = useRef<T>(null);
   useIsomorphicLayoutEffect(() => {
     const root = ref.current;
     if (!root) return;
     let frame = 0;
+    let glideTimer: ReturnType<typeof setTimeout> | undefined;
+    let holding = false;
+    let first = true;
+    const write = (r: IndRect) => {
+      root.style.setProperty("--ind-x", `${r.x}px`);
+      root.style.setProperty("--ind-y", `${r.y}px`);
+      root.style.setProperty("--ind-w", `${r.w}px`);
+      root.style.setProperty("--ind-h", `${r.h}px`);
+      root.style.setProperty("--ind-o", r.o);
+    };
     const measure = () => {
       const active = root.querySelector<HTMLElement>(':scope [data-active="true"], :scope .is-active');
+      if (holding) return;
       if (!active || active.offsetWidth === 0) {
         root.style.setProperty("--ind-o", "0");
+        if (id) lastIndicator.set(id, { x: 0, y: 0, w: 0, h: 0, o: "0" });
+        first = false;
         return;
       }
       // Walk offset parents up to the container so nested markup still measures correctly.
@@ -147,11 +164,29 @@ export function useSlidingIndicator<T extends HTMLElement = HTMLDivElement>(deps
         y += el.offsetTop;
         el = el.offsetParent as HTMLElement | null;
       }
-      root.style.setProperty("--ind-x", `${x}px`);
-      root.style.setProperty("--ind-y", `${y}px`);
-      root.style.setProperty("--ind-w", `${active.offsetWidth}px`);
-      root.style.setProperty("--ind-h", `${active.offsetHeight}px`);
-      root.style.setProperty("--ind-o", "1");
+      const next: IndRect = { x, y, w: active.offsetWidth, h: active.offsetHeight, o: "1" };
+      if (first && id) {
+        first = false;
+        const prev = lastIndicator.get(id);
+        lastIndicator.set(id, next);
+        if (prev && prev.o === "1" && (prev.x !== next.x || prev.y !== next.y || prev.w !== next.w || prev.h !== next.h)) {
+          // Remounted after a tab switch: start where the pill was, then glide to the new item.
+          write(prev);
+          void root.offsetWidth;
+          root.setAttribute("data-ind-ready", "");
+          holding = true;
+          glideTimer = setTimeout(() => {
+            holding = false;
+            write(next);
+          }, 40);
+          return;
+        }
+        write(next);
+      } else {
+        first = false;
+        write(next);
+        if (id) lastIndicator.set(id, next);
+      }
       if (!root.hasAttribute("data-ind-ready")) {
         // Enable the glide only after the first placement has painted.
         frame = requestAnimationFrame(() => {
@@ -169,6 +204,7 @@ export function useSlidingIndicator<T extends HTMLElement = HTMLDivElement>(deps
     document.fonts?.ready.then(measure).catch(() => {});
     return () => {
       cancelAnimationFrame(frame);
+      clearTimeout(glideTimer);
       ro.disconnect();
       mo.disconnect();
       window.removeEventListener("resize", measure);
@@ -236,57 +272,70 @@ export function StatusFlap({ children, className = "" }: { children: ReactNode; 
 /* ───────────── View Transitions for route switches ───────────── */
 
 type VTDocument = Document & { startViewTransition?: (cb: () => Promise<void> | void) => { finished: Promise<void>; ready: Promise<void> } };
-let pendingCommit: (() => void) | null = null;
+let pending: { target: string | null; finish: () => void } | null = null;
 
-/** Called by <RouteCommit/> after a route change has rendered, so the view transition captures the new page. */
-export function notifyRouteCommit() {
-  if (pendingCommit) {
-    const r = pendingCommit;
-    pendingCommit = null;
-    r();
-  }
+const normPath = (p: string) => {
+  const clean = p.split("#")[0]!.split("?")[0]!;
+  return clean.length > 1 ? clean.replace(/\/+$/, "") : clean;
+};
+
+/** Called by <RouteCommit/> after a route has rendered; resolves the pending view transition once the target path is showing. */
+export function notifyRouteCommit(path: string) {
+  if (!pending) return;
+  if (pending.target && normPath(path) !== pending.target) return;
+  pending.finish();
 }
 
-/** Runs an update inside document.startViewTransition when supported; falls back (and skips for reduced motion). */
-export function runViewTransition(update: () => void, waitForCommit = false) {
+/**
+ * Runs a navigation inside document.startViewTransition when supported; falls back (and skips for reduced motion).
+ * With a target path, the update callback returns a Promise that resolves only after that path has committed,
+ * so the browser snapshots the new tab rather than the old one.
+ */
+export function runViewTransition(update: () => void, target?: string) {
   const doc = typeof document !== "undefined" ? (document as VTDocument) : null;
   if (!doc || typeof doc.startViewTransition !== "function" || prefersReducedMotion()) {
     update();
     return;
   }
+  const root = document.documentElement;
   try {
+    root.classList.add("vt-page");
     const vt = doc.startViewTransition(() => {
-      if (!waitForCommit) {
+      if (target === undefined) {
         update();
         return;
       }
       return new Promise<void>((resolve) => {
-        pendingCommit?.();
+        pending?.finish();
         let done = false;
-        const finish = () => {
-          if (done) return;
-          done = true;
-          if (pendingCommit === finish) pendingCommit = null;
-          resolve();
+        const entry = {
+          target: normPath(target),
+          finish: () => {
+            if (done) return;
+            done = true;
+            if (pending === entry) pending = null;
+            resolve();
+          },
         };
-        pendingCommit = finish;
+        pending = entry;
         update();
         // Never hold the frozen snapshot for long if the route is slow to arrive.
-        setTimeout(finish, 900);
+        setTimeout(entry.finish, 450);
       });
     });
     vt.ready.catch(() => {});
-    vt.finished.catch(() => {});
+    vt.finished.catch(() => {}).finally(() => root.classList.remove("vt-page"));
   } catch {
+    root.classList.remove("vt-page");
     update();
   }
 }
 
-/** Mount once in a layout: resolves the pending view transition when the pathname changes. */
+/** Mount once in the app shell: resolves the pending view transition when the pathname reaches its target. */
 export function RouteCommit() {
   const path = usePathname();
   useIsomorphicLayoutEffect(() => {
-    notifyRouteCommit();
+    notifyRouteCommit(path);
   }, [path]);
   return null;
 }
@@ -306,7 +355,7 @@ export function TransitionLink({ href, onClick, ...rest }: LinkProps) {
         const to = typeof href === "string" ? href : (href.pathname ?? "");
         if (!to || to === path || /^https?:/.test(to)) return;
         e.preventDefault();
-        runViewTransition(() => router.push(to), true);
+        runViewTransition(() => router.push(to), to);
       }}
       {...rest}
     />
