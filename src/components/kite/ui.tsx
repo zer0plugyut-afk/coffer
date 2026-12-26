@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Icon, type IconName } from "./icons";
+import { ButtonLabel, SlidingPill, StatusFlap, useSlidingIndicator } from "../motion";
 
 /* ───────────── Buttons ───────────── */
 
@@ -33,11 +34,11 @@ type BtnProps = {
 };
 
 export function Button({ children, variant = "secondary", size = "md", icon, iconRight, href, external, onClick, disabled, loading, className = "", type = "button" }: BtnProps) {
-  const cls = `inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-full tracking-[-0.02em] transition-[filter,background-color,color] duration-150 disabled:cursor-not-allowed disabled:opacity-45 ${SIZES[size]} ${VARIANTS[variant]} ${className}`;
+  const cls = `inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-full press tracking-[-0.02em] transition-[transform,filter,background-color,color] duration-150 disabled:cursor-not-allowed disabled:opacity-45 ${SIZES[size]} ${VARIANTS[variant]} ${className}`;
   const inner = (
     <>
       {loading ? <Spinner /> : icon && <Icon name={icon} size={size === "sm" ? 15 : 17} />}
-      <span>{children}</span>
+      <ButtonLabel>{children}</ButtonLabel>
       {iconRight && <Icon name={iconRight} size={size === "sm" ? 15 : 17} />}
     </>
   );
@@ -100,7 +101,7 @@ export function Badge({ children, tone = "neutral" }: { children: ReactNode; ton
     red: "bg-pill-red-bg text-pill-red ring-1 ring-inset ring-pill-red-line",
     blue: "bg-pill-blue-bg text-pill-blue ring-1 ring-inset ring-pill-blue-line",
   }[tone];
-  return <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] leading-4 ${t}`}>{children}</span>;
+  return <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] leading-4 ${t}`}><StatusFlap>{children}</StatusFlap></span>;
 }
 
 /** A result line after an action: the console's neutral card, with only the icon carrying the tone. */
@@ -141,31 +142,20 @@ export function Disclosure({ title, icon, children, className = "", defaultOpen 
 
 /** Segmented control with a sliding white indicator. */
 export function Segmented<T extends string>({ options, value, onChange, label, size = "sm" }: { options: readonly T[]; value: T; onChange: (v: T) => void; label: string; size?: "sm" | "md" }) {
-  const refs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const [box, setBox] = useState({ x: 0, w: 0 });
-  useLayoutEffect(() => {
-    const el = refs.current[value];
-    if (el) setBox({ x: el.offsetLeft, w: el.offsetWidth });
-  }, [value, options]);
+  const groupRef = useSlidingIndicator<HTMLDivElement>([value, options]);
   const h = size === "sm" ? "h-6 text-[12px] px-3" : "h-8 text-[14px] px-4";
   return (
-    <div role="radiogroup" aria-label={label} className="relative inline-flex items-center gap-0.5 rounded-xl bg-well-2 p-1">
-      <span
-        aria-hidden="true"
-        className="absolute top-1 bottom-1 rounded-lg bg-paper shadow-[0_1px_2px_rgba(0,0,0,0.06)] transition-[transform,width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
-        style={{ transform: `translateX(${box.x - 4}px)`, width: box.w, left: 4 }}
-      />
+    <div ref={groupRef} role="radiogroup" aria-label={label} className="relative inline-flex items-center gap-0.5 rounded-xl bg-well-2 p-1">
+      <SlidingPill className="rounded-lg bg-paper shadow-[0_1px_2px_rgba(0,0,0,0.06)]" />
       {options.map((o) => (
         <button
           key={o}
-          ref={(el) => {
-            refs.current[o] = el;
-          }}
+          data-active={o === value ? "true" : undefined}
           type="button"
           role="radio"
           aria-checked={o === value}
           onClick={() => onChange(o)}
-          className={`relative z-10 inline-flex cursor-pointer items-center justify-center rounded-lg tracking-[-0.02em] transition-colors ${h} ${o === value ? "text-ink" : "text-muted hover:text-ink/70"}`}
+          className={`press relative z-10 inline-flex cursor-pointer items-center justify-center rounded-lg tracking-[-0.02em] transition-[transform,color] ${h} ${o === value ? "text-ink" : "text-muted hover:text-ink/70"}`}
         >
           {o}
         </button>

@@ -7,6 +7,7 @@ import { useSession } from "@/lib/client/session";
 import { AppShell } from "./shell";
 import { SafeKeyBanner } from "./safe-ui";
 import { WorkspaceView, type Tab } from "./views";
+import { PageEnter } from "../motion";
 
 const TABS: Tab[] = ["home", "assets", "transactions", "swap", "earn", "borrow", "address-book", "auditor", "settings"];
 
@@ -30,8 +31,10 @@ export function WorkspacePage({ kind, address, tab }: { kind: "wallet" | "safe";
   const base = kind === "wallet" ? "/app/wallet" : `/app/safe/${address}`;
   return (
     <AppShell ws={{ kind, address: address ?? null, base }}>
-      {kind === "safe" && address && t !== "settings" && <SafeKeyBanner address={address} />}
-      <WorkspaceView ws={{ kind, address: address ?? null, base }} tab={t} />
+      <PageEnter k={base + "/" + t}>
+        {kind === "safe" && address && t !== "settings" && <SafeKeyBanner address={address} />}
+        <WorkspaceView ws={{ kind, address: address ?? null, base }} tab={t} />
+      </PageEnter>
     </AppShell>
   );
 }

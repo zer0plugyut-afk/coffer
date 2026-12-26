@@ -6,6 +6,7 @@ import { createContext, useContext, type ReactNode } from "react";
 import { short } from "@/lib/config";
 import { useSafesOnRecord, useSession } from "@/lib/client/session";
 import { Wordmark } from "../brand";
+import { RouteCommit, SlidingPill, TransitionLink, useSlidingIndicator } from "../motion";
 import { ThemeToggle } from "../theme-toggle";
 import { DropItem, DropLabel, DropSep, Dropdown } from "../kite/extra";
 import { Icon, type IconName } from "../kite/icons";
@@ -34,26 +35,32 @@ const NAV_BOTTOM: { seg: string; label: string; icon: IconName }[] = [{ seg: "/s
 export function AppShell({ children, ws }: { children: ReactNode; ws?: Workspace }) {
   const path = usePathname();
   const active = (seg: string) => (ws ? (seg === "" ? path === ws.base : path.startsWith(ws.base + seg)) : false);
+  const navRef = useSlidingIndicator<HTMLElement>([path, ws?.base, ws?.kind]);
+  const bottomRef = useSlidingIndicator<HTMLElement>([path, ws?.base]);
+  const mobileRef = useSlidingIndicator<HTMLElement>([path, ws?.base, ws?.kind]);
   return (
     <WsCtx.Provider value={ws ?? null}>
       <div className="min-h-dvh overflow-x-clip bg-paper text-ink">
+        <RouteCommit />
         <TopBar ws={ws} />
         <div className="flex">
           {ws && (
-            <aside className="sticky top-[72px] hidden h-[calc(100dvh-72px)] w-[17rem] shrink-0 flex-col border-r border-ink/[0.06] p-4 lg:flex">
+            <aside className="app-sidebar sticky top-[72px] hidden h-[calc(100dvh-72px)] w-[17rem] shrink-0 flex-col border-r border-ink/[0.06] p-4 lg:flex">
               <div className="mb-3">
                 <NewTxButton />
               </div>
-              <nav className="flex flex-1 flex-col gap-1">
+              <nav ref={navRef} className="relative flex flex-1 flex-col gap-1">
+                <SlidingPill className="rounded-full bg-well" />
                 {NAV.filter((n) => !n.walletOnly || ws.kind === "wallet").map((n) => (
                   <NavItem key={n.seg} href={ws.base + n.seg} label={n.label} icon={n.icon} active={active(n.seg)} />
                 ))}
               </nav>
-              <nav className="flex flex-col gap-1">
+              <nav ref={bottomRef} className="relative flex flex-col gap-1">
+                <SlidingPill className="rounded-full bg-well" />
                 {NAV_BOTTOM.map((n) => (
                   <NavItem key={n.seg} href={ws.base + n.seg} label={n.label} icon={n.icon} active={active(n.seg)} />
                 ))}
-                <NavItem href="/app/safes" label="All Safes" icon="vault" active={false} />
+                <NavItem href="/app/safes" label="All Safes" icon="vault" active={path.startsWith("/app/safes")} />
                 <NavItem href="/" label="Coffer home" icon="arrow-left" active={false} />
               </nav>
             </aside>
@@ -64,11 +71,12 @@ export function AppShell({ children, ws }: { children: ReactNode; ws?: Workspace
                 <div className="px-4 pt-3">
                   <NewTxButton compact />
                 </div>
-                <nav className="flex gap-1 overflow-x-auto px-4 py-2">
+                <nav ref={mobileRef} className="relative flex gap-1 overflow-x-auto px-4 py-2">
+                  <SlidingPill className="rounded-full bg-ink" />
                   {[...NAV.filter((n) => !n.walletOnly || ws.kind === "wallet"), ...NAV_BOTTOM].map((n) => (
-                    <Link key={n.seg} href={ws.base + n.seg} className={`shrink-0 rounded-full px-3.5 py-2 text-[14px] ${active(n.seg) ? "bg-ink text-on-ink" : "text-ink/55"}`}>
+                    <TransitionLink key={n.seg} href={ws.base + n.seg} data-active={active(n.seg) ? "true" : undefined} aria-current={active(n.seg) ? "page" : undefined} className={`press relative z-10 shrink-0 rounded-full px-3.5 py-2 text-[14px] transition-colors ${active(n.seg) ? "text-on-ink" : "text-ink/55"}`}>
                       {n.label}
-                    </Link>
+                    </TransitionLink>
                   ))}
                 </nav>
               </div>
@@ -83,21 +91,22 @@ export function AppShell({ children, ws }: { children: ReactNode; ws?: Workspace
 
 function NavItem({ href, label, icon, active }: { href: string; label: string; icon: IconName; active: boolean }) {
   return (
-    <Link
+    <TransitionLink
       href={href}
+      data-active={active ? "true" : undefined}
       aria-current={active ? "page" : undefined}
-      className={`flex h-11 items-center gap-3 rounded-full px-3 text-[15px] tracking-[-0.02em] transition-colors ${active ? "bg-well text-ink" : "text-ink/[0.56] hover:bg-ink/[0.03] hover:text-ink"}`}
+      className={`press relative z-10 flex h-11 items-center gap-3 rounded-full px-3 text-[15px] tracking-[-0.02em] transition-colors ${active ? "text-ink" : "text-ink/[0.56] hover:bg-ink/[0.03] hover:text-ink"}`}
     >
       <Icon name={icon} size={22} />
       {label}
-    </Link>
+    </TransitionLink>
   );
 }
 
 function TopBar({ ws }: { ws?: Workspace }) {
   const { view, setView } = useSession();
   return (
-    <header className="sticky top-0 z-40 flex h-[72px] items-center justify-between gap-2 border-b border-ink/[0.06] bg-paper/90 pr-3 pl-4 backdrop-blur-xl sm:pl-6">
+    <header className="app-topbar sticky top-0 z-40 flex h-[72px] items-center justify-between gap-2 border-b border-ink/[0.06] bg-paper/90 pr-3 pl-4 backdrop-blur-xl sm:pl-6">
       <div className="flex min-w-0 items-center gap-3">
         <Link href="/app" aria-label="Coffer: your accounts" className="shrink-0 text-[22px]">
           <Wordmark size={26} className={ws ? "[&>span:last-child]:hidden sm:[&>span:last-child]:inline" : ""} />

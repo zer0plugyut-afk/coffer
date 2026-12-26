@@ -11,6 +11,7 @@ import { inputCls } from "../kite/extra";
 import { AccountAvatar, Addr } from "./bits";
 import { ConnectButton } from "./connect";
 import { AppShell } from "./shell";
+import { PageEnter } from "../motion";
 
 export function AccountsPage() {
   const router = useRouter();
@@ -27,6 +28,7 @@ export function AccountsPage() {
 
   return (
     <AppShell>
+      <PageEnter>
       <div className="mx-auto max-w-[880px] pt-10">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -114,6 +116,7 @@ export function AccountsPage() {
           )}
         </div>
       </div>
+      </PageEnter>
     </AppShell>
   );
 }

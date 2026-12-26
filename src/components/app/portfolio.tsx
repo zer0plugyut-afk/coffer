@@ -7,6 +7,7 @@ import { BORROW_USDC_TOKEN, DEFAULT_TOKENS, tokenByContract, type TokenInfo } fr
 import { useAccountInfo, useSession } from "@/lib/client/session";
 import { Icon, type IconName } from "../kite/icons";
 import { Card } from "../kite/ui";
+import { RollingNumber } from "../motion";
 import type { Workspace } from "./shell";
 
 export type PriceEntry = { usd: number; change24h: number | null; sparkline: number[] };
@@ -58,10 +59,10 @@ export function PriceCell({ token, units, hidden }: { token: TokenInfo; units: b
   return (
     <div className="min-w-0 text-right">
         <div className={`truncate text-[14px] tabular-nums ${hidden ? "blur-[6px] select-none" : ""}`} aria-label={hidden ? "Hidden value" : undefined}>
-          {value !== null ? fmtUsd(value) : units === null ? <span className="text-muted">—</span> : fmtUsd(null)}
+          {value !== null ? <RollingNumber value={fmtUsd(value)} /> : units === null ? <span className="text-muted">—</span> : fmtUsd(null)}
         </div>
         <div className="mt-0.5 flex items-center justify-end gap-1.5 text-[12px] text-muted tabular-nums">
-          <span className="truncate">{p ? fmtUsd(p.usd) : "—"}</span>
+          <span className="truncate">{p ? <RollingNumber value={fmtUsd(p.usd)} /> : "—"}</span>
           <ChangePill change={p?.change24h} />
         </div>
     </div>
@@ -109,7 +110,7 @@ function TotalBlock({ label, total, hidden, note, eye }: { label: string; total:
       {note ?? (
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <span className={`truncate text-[22px] leading-none tracking-[-0.03em] tabular-nums sm:text-[26px] ${hidden ? "blur-[7px] select-none" : ""}`} aria-label={hidden ? "Hidden amount" : undefined}>
-            {total ? fmtUsd(total.usd) : "—"}
+            {total ? <RollingNumber value={fmtUsd(total.usd)} /> : "—"}
           </span>
           {total && !hidden && <ChangePill change={changeOf(total)} />}
           {total && eye && <EyeToggle id={eye} />}
@@ -158,7 +159,7 @@ export function PortfolioCard({ ws, subject, priv }: { ws: Workspace; subject: s
             ) : (
               <>
                 <span className={`truncate text-[32px] leading-none tracking-[-0.04em] tabular-nums sm:text-[38px] ${mainHidden ? "blur-[8px] select-none" : ""}`} aria-label={mainHidden ? "Hidden amount" : undefined}>
-                  {main ? fmtUsd(main.usd) : prices ? "—" : "…"}
+                  {main ? <RollingNumber value={fmtUsd(main.usd)} /> : prices ? "—" : "…"}
                 </span>
                 {main && !mainHidden && <ChangePill change={changeOf(main)} />}
                 {isPrivate && prv && <EyeToggle id="pf:private" />}

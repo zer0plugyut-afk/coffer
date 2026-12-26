@@ -17,6 +17,7 @@ import { Icon } from "../kite/icons";
 import { KiteSelect } from "../kite/select";
 import { Badge, Button, Card, Empty, PageTitle, Pager, StatusNote, usePaged } from "../kite/ui";
 import { TokenLogo } from "./token-ui";
+import { RollingNumber, SlidingPill, useSlidingIndicator } from "../motion";
 import { ConnectButton } from "./connect";
 
 const fmtCompactUsd = (n: number | null | undefined) => {
@@ -63,6 +64,7 @@ export function BorrowView({ subject }: { subject: string }) {
   const { signer, wallets, unlockToken, unlocking } = useSession();
   const { data } = useBorrow(subject);
   const [venueId, setVenueId] = useState<BorrowVenue>("blend");
+  const venueRef = useSlidingIndicator<HTMLDivElement>([venueId]);
   const [collateralAsset, setCollateralAsset] = useState<BorrowAsset>("USDC");
   const [help, setHelp] = useState(false);
   const [shieldModal, setShieldModal] = useState<BorrowAsset | null>(null);
@@ -98,7 +100,8 @@ export function BorrowView({ subject }: { subject: string }) {
       </p>
 
       {/* Venue selector cards */}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div ref={venueRef} className="relative grid gap-3 sm:grid-cols-2">
+        <SlidingPill className="rounded-3xl ring-2 ring-ink/25" />
         {(["blend", "xoxno"] as const).map((id) => {
           const v = id === "blend" ? blend : xoxno;
           const active = venueId === id;
@@ -113,12 +116,14 @@ export function BorrowView({ subject }: { subject: string }) {
               key={id}
               role="button"
               tabIndex={0}
+              data-active={active ? "true" : undefined}
+              aria-pressed={active}
               onClick={() => setVenueId(id)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setVenueId(id); } }}
               className={
-                "cursor-pointer rounded-3xl border p-4 transition-all sm:p-5 " +
+                "press relative z-10 cursor-pointer rounded-3xl border p-4 transition-[transform,border-color,background-color] sm:p-5 " +
                 (active
-                  ? "border-ink/35 bg-card shadow-sm ring-2 ring-ink/10"
+                  ? "border-transparent bg-well shadow-sm"
                   : "border-ink/10 bg-surface/60 hover:border-ink/25 hover:bg-card/80")
               }
             >
@@ -301,6 +306,8 @@ function OpenLoanCard({
 
   const [colText, setColText] = useState("");
   const [debtText, setDebtText] = useState("");
+  const [preset, setPreset] = useState<number | null>(null);
+  const presetRef = useSlidingIndicator<HTMLDivElement>([preset]);
   const [phase, setPhase] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
@@ -341,6 +348,7 @@ function OpenLoanCard({
     if (maxBorrowNum <= 0) return;
     const val = maxBorrowNum * fractionOfSafe;
     setDebtText(val.toFixed(4).replace(/\.?0+$/, ""));
+    setPreset(fractionOfSafe);
   };
 
   const canSubmit =
@@ -374,7 +382,7 @@ function OpenLoanCard({
         onPhase: setPhase,
       });
       setColText("");
-      setDebtText("");
+      setDebtText(""); setPreset(null);
       setOk("Private loan submitted. Your borrowed tokens will arrive in your shielded wallet once settled.");
       await qc.invalidateQueries({ queryKey: ["borrow", subject] });
       await qc.invalidateQueries({ queryKey: ["private"] });
@@ -424,7 +432,7 @@ function OpenLoanCard({
                 onChange={(v) => {
                   setCollateralAsset(v as BorrowAsset);
                   setColText("");
-                  setDebtText("");
+                  setDebtText(""); setPreset(null);
                 }}
                 label="Collateral asset"
                 className="w-full"
@@ -460,7 +468,7 @@ function OpenLoanCard({
                   const nextCol: BorrowAsset = v === "XLM" ? "USDC" : "XLM";
                   setCollateralAsset(nextCol);
                   setColText("");
-                  setDebtText("");
+                  setDebtText(""); setPreset(null);
                 }}
                 label="Borrow asset"
                 className="w-full"
@@ -517,7 +525,10 @@ function OpenLoanCard({
           <AmountWell
             label={`Borrow (${debtToken.symbol})`}
             value={debtText}
-            onChange={setDebtText}
+            onChange={(v) => {
+              setDebtText(v);
+              setPreset(null);
+            }}
             suffix={
               <span className="flex items-center gap-1.5 rounded-full bg-surface px-3 py-1.5 text-[13px] ring-1 ring-inset ring-ink/[0.06]">
                 <TokenLogo symbol={debtToken.symbol} size={18} />
@@ -532,7 +543,8 @@ function OpenLoanCard({
           />
 
           {/* LTV preset pills */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div ref={presetRef} className="relative flex flex-wrap items-center gap-2">
+            <SlidingPill className="rounded-full bg-ink" />
             <span className="text-[12px] text-muted">Borrow target:</span>
             {[
               { label: "25% safe", f: 0.25 },
@@ -544,8 +556,12 @@ function OpenLoanCard({
                 key={p.label}
                 type="button"
                 disabled={maxBorrowNum <= 0}
+                data-active={preset === p.f ? "true" : undefined}
+                aria-pressed={preset === p.f}
                 onClick={() => setLtvPreset(p.f)}
-                className="cursor-pointer rounded-full bg-well px-3 py-1 text-[12px] text-ink/75 transition-colors hover:bg-ink hover:text-on-ink disabled:cursor-not-allowed disabled:opacity-40"
+                className={`press relative z-10 cursor-pointer rounded-full px-3 py-1 text-[12px] transition-[transform,background-color,color] disabled:cursor-not-allowed disabled:opacity-40 ${
+                  preset === p.f ? "text-on-ink" : "bg-well text-ink/75 hover:bg-well-2"
+                }`}
               >
                 {p.label}
               </button>
@@ -580,7 +596,7 @@ function OpenLoanCard({
             <span className="text-[13px] font-medium text-ink">Loan safety preview</span>
             {preview && debtNum > 0 ? (
               <Badge tone={hfTone(preview.healthFactor)}>
-                HF {preview.healthFactor > 99 ? "∞" : preview.healthFactor.toFixed(2)}
+                HF <RollingNumber value={preview.healthFactor > 99 ? "∞" : preview.healthFactor.toFixed(2)} />
               </Badge>
             ) : (
               <Badge tone="neutral">Enter amounts</Badge>
@@ -590,16 +606,16 @@ function OpenLoanCard({
           <dl className="mt-4 space-y-3 text-[13px]">
             <div className="flex items-center justify-between">
               <dt className="text-muted">Collateral value</dt>
-              <dd className="font-medium tabular-nums">{fmtUsd(preview?.collateralUsd ?? 0)}</dd>
+              <dd className="font-medium tabular-nums"><RollingNumber value={fmtUsd(preview?.collateralUsd ?? 0)} /></dd>
             </div>
             <div className="flex items-center justify-between">
               <dt className="text-muted">Borrow value</dt>
-              <dd className="font-medium tabular-nums">{fmtUsd(preview?.debtUsd ?? 0)}</dd>
+              <dd className="font-medium tabular-nums"><RollingNumber value={fmtUsd(preview?.debtUsd ?? 0)} /></dd>
             </div>
             <div className="flex items-center justify-between">
               <dt className="text-muted">Loan-to-Value (LTV)</dt>
               <dd className="font-medium tabular-nums">
-                {fmtPct(preview?.ltvPct ?? 0, 1)} <span className="text-muted">/ {safeMaxLtv.toFixed(0)}%</span>
+                <RollingNumber value={fmtPct(preview?.ltvPct ?? 0, 1)} /> <span className="text-muted">/ {safeMaxLtv.toFixed(0)}%</span>
               </dd>
             </div>
 
@@ -622,7 +638,7 @@ function OpenLoanCard({
               <div className="text-[11px] text-muted">Liquidation price (XLM)</div>
               <div className="mt-1 flex items-baseline justify-between gap-2">
                 <span className="text-[20px] font-medium tracking-[-0.03em] tabular-nums">
-                  {preview?.liquidationPriceUsd ? fmtPrice(preview.liquidationPriceUsd) : "—"}
+                  <RollingNumber value={preview?.liquidationPriceUsd ? fmtPrice(preview.liquidationPriceUsd) : "—"} />
                 </span>
                 {preview?.liquidationPriceUsd && preview.liquidationDirection && (
                   <span className="text-[12px] text-muted">
@@ -1339,7 +1355,7 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
   return (
     <Card className="p-4">
       <div className="text-[12px] text-muted">{label}</div>
-      <div className="mt-1 text-[20px] font-medium tracking-[-0.03em] tabular-nums">{value}</div>
+      <div className="mt-1 text-[20px] font-medium tracking-[-0.03em] tabular-nums"><RollingNumber value={value} /></div>
       {sub && <div className="mt-0.5 truncate text-[12px] text-muted">{sub}</div>}
     </Card>
   );

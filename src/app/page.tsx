@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Footer } from "@/components/footer";
 import { HeroDemo } from "@/components/hero-demo";
 import { BorrowSection, EarnSection } from "@/components/landing-defi";
-import { InView, Rise, WordRotate } from "@/components/motion";
+import { Reveal, Rise, WordRotate } from "@/components/motion";
 import { SiteNav } from "@/components/site-nav";
 
 function SectionTitle({ eyebrow, title, intro }: { eyebrow: string; title: string; intro?: string }) {
@@ -126,7 +126,7 @@ function Facts() {
   ];
   return (
     <section className="mx-auto max-w-[1320px] px-5 sm:px-10">
-      <InView>
+      <Reveal>
         <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-3xl bg-ink/[0.07] ring-1 ring-ink/[0.07] lg:grid-cols-4">
           {facts.map((f) => (
             <div key={f.n} className="bg-surface p-6 sm:p-8">
@@ -135,7 +135,7 @@ function Facts() {
             </div>
           ))}
         </dl>
-      </InView>
+      </Reveal>
     </section>
   );
 }
@@ -160,7 +160,7 @@ function FeatureCard({ icon, title, body, points }: { icon: ReactNode; title: st
 function Features() {
   return (
     <section id="features" className="mx-auto max-w-[1320px] scroll-mt-24 px-5 py-28 sm:px-10">
-      <InView>
+      <Reveal>
         <SectionTitle eyebrow="What you get" title="Four things that make Coffer different." />
         <div className="mt-12 grid gap-4 md:grid-cols-2">
           <FeatureCard
@@ -188,7 +188,7 @@ function Features() {
             points={["Shield", "Merge pending", "Private send", "Unshield", "Many tokens"]}
           />
         </div>
-      </InView>
+      </Reveal>
     </section>
   );
 }
@@ -203,7 +203,7 @@ function Ledger() {
   ];
   return (
     <section className="mx-auto max-w-[1320px] px-5 pb-28 sm:px-10">
-      <InView>
+      <Reveal>
         <div className="grid gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
           <SectionTitle eyebrow="On Stellar" title="Same payment, two views." intro="Anyone can look at a Stellar transaction. With Coffer, the amount is the part they cannot read. Addresses stay public, so the network can still do its job." />
           <div className="grid gap-4 sm:grid-cols-2">
@@ -225,7 +225,7 @@ function Ledger() {
             ))}
           </div>
         </div>
-      </InView>
+      </Reveal>
     </section>
   );
 }
@@ -239,7 +239,7 @@ function How() {
   ];
   return (
     <section id="how" className="mx-auto max-w-[1320px] scroll-mt-24 px-5 pb-28 sm:px-10">
-      <InView>
+      <Reveal>
         <SectionTitle eyebrow="How it works" title="From public tokens to private payments." />
         <ol className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {steps.map((s, i) => (
@@ -253,7 +253,7 @@ function How() {
             </li>
           ))}
         </ol>
-      </InView>
+      </Reveal>
     </section>
   );
 }
@@ -261,7 +261,7 @@ function How() {
 function Compliance() {
   return (
     <section id="compliance" className="mx-auto max-w-[1320px] scroll-mt-24 px-5 pb-28 sm:px-10">
-      <InView>
+      <Reveal>
         <div className="rounded-[32px] bg-surface p-7 ring-1 ring-inset ring-ink/[0.07] sm:p-12">
           <SectionTitle eyebrow="Compliance" title="Private, and still accountable." intro="Two separate tools, so you pick how much anyone sees." />
           <div className="mt-10 grid gap-4 md:grid-cols-2">
@@ -283,7 +283,7 @@ function Compliance() {
             </div>
           </div>
         </div>
-      </InView>
+      </Reveal>
     </section>
   );
 }
@@ -299,7 +299,7 @@ function Under() {
   ];
   return (
     <section className="mx-auto max-w-[1320px] px-5 pb-28 sm:px-10">
-      <InView>
+      <Reveal>
         <SectionTitle eyebrow="Under the hood" title="The pieces, for the curious." intro="Built on OpenZeppelin's stellar-confidential library (v0.8.0) and Stellar smart accounts." />
         <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((i) => (
@@ -310,7 +310,7 @@ function Under() {
             </div>
           ))}
         </div>
-      </InView>
+      </Reveal>
     </section>
   );
 }
@@ -324,7 +324,7 @@ function Faq() {
   ];
   return (
     <section className="mx-auto max-w-[900px] px-5 pb-28 sm:px-10">
-      <InView>
+      <Reveal>
         <SectionTitle eyebrow="Questions" title="Quick answers." />
         <div className="mt-10 divide-y divide-ink/[0.08] rounded-3xl bg-surface ring-1 ring-inset ring-ink/[0.07]">
           {qs.map((x) => (
@@ -337,7 +337,7 @@ function Faq() {
             </details>
           ))}
         </div>
-      </InView>
+      </Reveal>
     </section>
   );
 }
@@ -345,7 +345,7 @@ function Faq() {
 function Cta() {
   return (
     <section className="mx-auto max-w-[1320px] px-5 pb-24 sm:px-10">
-      <InView>
+      <Reveal>
         <div className="relative overflow-hidden rounded-[32px] bg-ink px-6 py-16 text-center text-on-ink sm:px-12 sm:py-24">
           <div aria-hidden className="absolute -top-24 left-1/2 h-48 w-[60%] -translate-x-1/2 rounded-full bg-tail/25 blur-3xl" />
           <h2 className="relative mx-auto max-w-[16ch] text-[40px] leading-[0.98] font-medium tracking-[var(--tracking-display)] sm:text-[64px]">Lock it up. Share only what you choose.</h2>
@@ -362,7 +362,7 @@ function Cta() {
             </Link>
           </div>
         </div>
-      </InView>
+      </Reveal>
     </section>
   );
 }

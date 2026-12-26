@@ -1,7 +1,7 @@
 import { ArrowRight, LockKey } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { InView } from "./motion";
+import { Reveal } from "./motion";
 
 /* Landing sections for Earn and Lending & Borrowing, with small instrument-style visuals. */
 
@@ -126,7 +126,7 @@ function BatchVisual() {
 export function EarnSection() {
   return (
     <section id="earn" className="mx-auto max-w-[1320px] scroll-mt-24 px-5 pb-28 sm:px-10">
-      <InView>
+      <Reveal>
         <div className="grid gap-12 lg:grid-cols-[0.95fr_1.05fr] lg:items-center">
           <div>
             <SectionHead
@@ -151,7 +151,7 @@ export function EarnSection() {
           </div>
           <BatchVisual />
         </div>
-      </InView>
+      </Reveal>
     </section>
   );
 }
@@ -247,7 +247,7 @@ function LoanVisual() {
 export function BorrowSection() {
   return (
     <section id="borrow" className="mx-auto max-w-[1320px] scroll-mt-24 px-5 pb-28 sm:px-10">
-      <InView>
+      <Reveal>
         <div className="grid gap-12 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
           <div className="lg:order-2">
             <SectionHead
@@ -274,7 +274,7 @@ export function BorrowSection() {
             <LoanVisual />
           </div>
         </div>
-      </InView>
+      </Reveal>
     </section>
   );
 }

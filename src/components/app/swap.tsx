@@ -17,6 +17,7 @@ import { Badge, Button, Card, Empty, PageTitle, Pager, Segmented, StatusNote, us
 import { Addr, TxLink } from "./bits";
 import { fmtUsd, usePrices } from "./portfolio";
 import { TokenLogo, TokenPicker } from "./token-ui";
+import { RollingNumber, SlidingPill, useSlidingIndicator } from "../motion";
 
 const STATUS: Record<Swap["status"], { label: string; tone: "neutral" | "green" | "red" | "blue" }> = {
   posted: { label: "Waiting for quote", tone: "neutral" },
@@ -192,10 +193,7 @@ function NewRequest({ subject, makers, isMaker }: { subject: string; makers: str
               <div>
                 <div className="mb-2 text-[12px] font-semibold uppercase tracking-[0.05em] text-muted">Price protection</div>
                 <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Price protection">
-                  {SLIPPAGE.map((s) => (
-                    <button key={s} type="button" onClick={() => setSlip(s)} aria-pressed={slip === s}
-                      className={`h-10 cursor-pointer rounded-full text-[14px] tabular-nums transition-colors ${slip === s ? "bg-ink text-on-ink" : "bg-well text-ink/75 hover:bg-well-2"}`}>{s}%</button>
-                  ))}
+                  <SlippageChips slip={slip} setSlip={setSlip} />
                 </div>
                 <p className="mt-2 text-[12px] leading-5 text-muted">Your minimum is the market amount minus this much. Quotes below it can&apos;t be accepted.</p>
               </div>
@@ -247,8 +245,14 @@ function NewRequest({ subject, makers, isMaker }: { subject: string; makers: str
                     <UnlockEye token={b} />
                   </span>
                 )}>
-                <input readOnly tabIndex={-1} placeholder="0" aria-label="Estimated amount to receive" value={fair ? plain(fair) : ""}
-                  className="pointer-events-none w-full min-w-0 flex-1 bg-transparent p-0 text-[28px] tracking-[-0.04em] tabular-nums text-ink outline-none placeholder:text-ink/25 sm:text-[34px]" />
+                {fair ? (
+                  <output aria-label="Estimated amount to receive" className="block w-full min-w-0 flex-1 truncate text-[28px] leading-[1.15] tracking-[-0.04em] tabular-nums text-ink sm:text-[34px]">
+                    <RollingNumber value={plain(fair)} />
+                  </output>
+                ) : (
+                  <input readOnly tabIndex={-1} placeholder="0" aria-label="Estimated amount to receive" value=""
+                    className="pointer-events-none w-full min-w-0 flex-1 bg-transparent p-0 text-[28px] tracking-[-0.04em] tabular-nums text-ink outline-none placeholder:text-ink/25 sm:text-[34px]" />
+                )}
                 <SwapTokenButton token={tb} label="Token to receive" onClick={() => setView("get")} />
               </SwapBox>
             </div>
@@ -299,6 +303,19 @@ function CardHead({ title, sub, onBack }: { title: string; sub?: string; onBack:
         <span className="text-[19px] tracking-[-0.03em]">{title}</span>
         {sub && <span className="truncate text-[12px] text-muted">{sub}</span>}
       </div>
+    </div>
+  );
+}
+
+function SlippageChips({ slip, setSlip }: { slip: Slip; setSlip: (s: Slip) => void }) {
+  const ref = useSlidingIndicator<HTMLDivElement>([slip]);
+  return (
+    <div ref={ref} className="relative grid grid-cols-4 gap-1.5" role="group" aria-label="Price protection">
+      <SlidingPill className="rounded-full bg-ink" />
+      {SLIPPAGE.map((s) => (
+        <button key={s} type="button" onClick={() => setSlip(s)} aria-pressed={slip === s} data-active={slip === s ? "true" : undefined}
+          className={`press relative z-10 h-10 cursor-pointer rounded-full text-[14px] tabular-nums transition-[transform,color] ${slip === s ? "text-on-ink" : "bg-well text-ink/75 hover:bg-well-2"}`}>{s}%</button>
+      ))}
     </div>
   );
 }

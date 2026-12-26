@@ -11,6 +11,7 @@ import { AmountWell, LiveSteps, Modal, ProgressBars, Stepper, type LiveState } f
 import { Icon, type IconName } from "../kite/icons";
 import { Badge, Button, Card, Empty, PageTitle, Pager, Segmented, StatusNote, usePaged } from "../kite/ui";
 import { TokenLogo } from "./token-ui";
+import { RollingNumber, SlidingPill, useSlidingIndicator } from "../motion";
 import { ConnectButton } from "./connect";
 
 const XLM_T = EARN_TOKENS[0]!;
@@ -53,6 +54,7 @@ export function EarnView({ subject }: { subject: string }) {
   const { data } = useEarn(subject);
   const [venueId, setVenueId] = useState<EarnVenue>("blend");
   const [help, setHelp] = useState(false);
+  const venueRef = useSlidingIndicator<HTMLDivElement>([venueId]);
 
   const shareT = shareTokenFor(venueId);
   const unlocked = !!wallets[XLM_T.contract] && !!wallets[shareT.contract];
@@ -77,7 +79,8 @@ export function EarnView({ subject }: { subject: string }) {
       </p>
 
       {/* Venue selector cards */}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div ref={venueRef} className="relative grid gap-3 sm:grid-cols-2">
+        <SlidingPill className="rounded-3xl ring-2 ring-ink/25" />
         {(["blend", "defindex"] as const).map((id) => {
           const v = id === "blend" ? blend : defindex;
           const active = venueId === id;
@@ -89,12 +92,14 @@ export function EarnView({ subject }: { subject: string }) {
               key={id}
               role="button"
               tabIndex={0}
+              data-active={active ? "true" : undefined}
+              aria-pressed={active}
               onClick={() => setVenueId(id)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setVenueId(id); } }}
               className={
-                "cursor-pointer rounded-3xl border p-4 transition-all sm:p-5 " +
+                "press relative z-10 cursor-pointer rounded-3xl border p-4 transition-[transform,border-color,background-color] sm:p-5 " +
                 (active
-                  ? "border-ink/35 bg-card shadow-sm ring-2 ring-ink/10"
+                  ? "border-transparent bg-well shadow-sm"
                   : "border-ink/10 bg-surface/60 hover:border-ink/25 hover:bg-card/80")
               }
             >
@@ -193,7 +198,7 @@ function Stat({ icon, label, value, sub, tone }: { icon: IconName; label: string
   return (
     <Card className="min-w-0 p-4 sm:p-5">
       <div className="flex items-center gap-2 text-[13px] text-muted"><Icon name={icon} size={16} /><span className="truncate">{label}</span></div>
-      <div className={"mt-2 truncate text-[22px] tracking-[-0.04em] tabular-nums sm:text-[26px] " + (tone === "green" ? "text-[#0c9a53] dark:text-[#3df29a]" : "")}>{value}</div>
+      <div className={"mt-2 truncate text-[22px] tracking-[-0.04em] tabular-nums sm:text-[26px] " + (tone === "green" ? "text-[#0c9a53] dark:text-[#3df29a]" : "")}><RollingNumber value={value} /></div>
       {sub && <div className="mt-1 truncate text-[12px] text-muted tabular-nums">{sub}</div>}
     </Card>
   );
@@ -243,7 +248,7 @@ function Figure({ label, value, sub }: { label: string; value: string; sub?: str
   return (
     <div className="min-w-0 rounded-2xl bg-surface p-4 ring-1 ring-inset ring-ink/[0.06]">
       <div className="truncate text-[12px] text-muted">{label}</div>
-      <div className="mt-1 truncate text-[18px] tracking-[-0.03em] tabular-nums">{value}</div>
+      <div className="mt-1 truncate text-[18px] tracking-[-0.03em] tabular-nums"><RollingNumber value={value} /></div>
       {sub && <div className="mt-0.5 truncate text-[12px] text-muted tabular-nums">{sub}</div>}
     </div>
   );
