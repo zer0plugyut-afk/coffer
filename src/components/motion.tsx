@@ -87,17 +87,51 @@ function prefersReducedMotion() {
  * Columns are keyed from the right, so 99.99 → 104.09 keeps each place stable while the new leading
  * digit slides in. Non-digit characters ($, commas, dots, %, —, letters) render inline without jitter.
  */
-export function RollingNumber({ value, className = "" }: { value: string | number | null | undefined; className?: string }) {
+export function RollingNumber({ value, className = "", revealed }: { value: string | number | null | undefined; className?: string; revealed?: boolean }) {
   const text = value === null || value === undefined ? "" : String(value);
   const chars = Array.from(text);
   const n = chars.length;
+  // Reels start on 0 and roll to their digit once the start position has painted, so a fresh mount or
+  // refresh shows the roll instead of jumping straight to the final value.
+  const [rolled, setRolled] = useState(false);
+  const [snap, setSnap] = useState(false);
+  const rootRef = useRef<HTMLSpanElement>(null);
+  const rollFromZero = () => {
+    if (prefersReducedMotion()) {
+      setRolled(true);
+      return () => {};
+    }
+    setSnap(true);
+    setRolled(false);
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      // Make sure the browser has laid out the 0 position before the reels move.
+      void rootRef.current?.offsetWidth;
+      raf2 = requestAnimationFrame(() => {
+        setSnap(false);
+        setRolled(true);
+      });
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+    };
+  };
+  useIsomorphicLayoutEffect(rollFromZero, []);
+  // When a hidden (blurred) amount is revealed, roll the digits into view again.
+  const wasRevealed = useRef(revealed);
+  useIsomorphicLayoutEffect(() => {
+    const prev = wasRevealed.current;
+    wasRevealed.current = revealed;
+    if (prev === false && revealed === true) return rollFromZero();
+  }, [revealed]);
   return (
-    <span className={`roll ${className}`}>
+    <span ref={rootRef} className={`roll ${snap ? "roll-snap" : ""} ${className}`}>
       <span className="sr-only">{text}</span>
       {chars.map((ch, i) => {
         const fromRight = n - 1 - i;
         if (ch >= "0" && ch <= "9") {
-          const d = ch.charCodeAt(0) - 48;
+          const d = rolled ? ch.charCodeAt(0) - 48 : 0;
           return (
             <span key={`d${fromRight}`} className="roll-col" aria-hidden="true">
               <span className="roll-reel" style={{ transform: `translateY(${-d * 10}%)`, transitionDelay: `${Math.min(fromRight, 8) * 26}ms` }}>
@@ -366,8 +400,17 @@ export function TransitionLink({ href, onClick, ...rest }: LinkProps) {
 
 /** Wraps a page so its header and top panels rise in with a short stagger on mount. */
 export function PageEnter({ children, k, className = "" }: { children: ReactNode; k?: string; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  // If this page arrived through a route view transition, that transition already animated it in.
+  // Mark it before paint so the staggered entrance stays off after the transition ends and the page
+  // doesn't drop to invisible and rise a second time. Set on the element directly (not via state) so
+  // the mark survives without re-rendering.
+  useIsomorphicLayoutEffect(() => {
+    const el = ref.current;
+    if (el && document.documentElement.classList.contains("vt-page")) el.setAttribute("data-vt-entered", "");
+  }, [k]);
   return (
-    <div key={k} className={`page-enter ${className}`}>
+    <div key={k} ref={ref} className={`page-enter ${className}`}>
       {children}
     </div>
   );

@@ -25,6 +25,7 @@ import { AssetMenu, PortfolioCard, PriceCell, PriceChart } from "./portfolio";
 import { mergeAmounts, type MergeEvent } from "@/lib/client/merge-amounts";
 import type { Workspace } from "./shell";
 import { SwapView } from "./swap";
+import { RollingNumber } from "../motion";
 import { EarnView } from "./earn";
 import { BorrowView } from "./borrow";
 import { fetchBorrow } from "@/lib/client/borrow";
@@ -144,6 +145,7 @@ function AssetActions({ ws, token, start }: { ws: Workspace; token: string; star
 
 /** Every sealed amount id on the Home and Assets pages. */
 const ALL_REVEAL_KEYS = [
+  "pending:circle-usdc", "a:circle-usdc", "a:spend:circle-usdc", "a:pend:circle-usdc",
   "total", "public", "pending", "pf:private",
   ...DEFAULT_TOKENS.flatMap((t) => [
     `total:${t.symbol}`, `public:${t.underlyingSymbol}`, `pending:${t.symbol}`,
@@ -264,7 +266,7 @@ function Sealed({ id, value, unit, big }: { id: string; value: string | null; un
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5">
       <span className={`min-w-0 truncate tabular-nums transition-[filter] ${big ? "text-[34px] leading-none tracking-[-0.04em] sm:text-[40px]" : "text-[15px]"} ${on || value === null ? "" : "blur-[7px] select-none"}`} aria-label={on ? undefined : "Hidden amount"}>
-        {value ?? "—"} <span className={`${big ? "text-[16px]" : "text-[13px]"} text-ink/50`}>{unit}</span>
+        {value === null ? "—" : <RollingNumber value={value} revealed={on} />} <span className={`${big ? "text-[16px]" : "text-[13px]"} text-ink/50`}>{unit}</span>
       </span>
       {value !== null && (
         <button type="button" onClick={() => toggleReveal(id)} aria-label={on ? "Hide amount" : "Show amount"} className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-full text-ink/45 hover:bg-well hover:text-ink">
@@ -662,40 +664,43 @@ function BalanceChips({ items, ws }: { items: { id: string; symbol: string; valu
   );
 }
 
+// Fixed column grid shared by every row: token | chart | USD value | Spendable | Pending | menu.
+// Narrow: chart hidden; token + value on top, Spendable / Pending below. Wide (card ≥ 880px): one slim line.
+function Row({ sym, name, badge, token, units, hidden, spendable, pending, spendLabel = "Spendable", menu }: { sym: string; name: string; badge?: string; token?: TokenInfo; units?: bigint | null; hidden?: boolean; spendable: ReactNode; pending?: ReactNode; spendLabel?: string; menu?: ReactNode }) {
+  return (
+  <div className="grid min-h-16 grid-cols-[minmax(0,1fr)_auto_32px] items-center gap-x-3 gap-y-2 border-t border-ink/[0.06] px-4 py-3 first:border-t-0 @min-[880px]:grid-cols-[minmax(0,1.2fr)_64px_136px_236px_176px_32px] @min-[880px]:gap-x-5 @min-[880px]:px-5">
+    <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-3">
+      <TokenLogo symbol={sym} size={36} />
+      <div className="min-w-0">
+        <div className="flex items-center gap-1.5 truncate text-[15px]"><span>{sym}</span>{badge && <Badge tone="neutral">{badge}</Badge>}</div>
+        <div className="truncate text-[12px] text-muted">{name}</div>
+      </div>
+    </div>
+    <div className="hidden @min-[880px]:col-start-2 @min-[880px]:row-start-1 @min-[880px]:flex @min-[880px]:items-center @min-[880px]:justify-center">{token && <PriceChart token={token} />}</div>
+    <div className="col-start-2 row-start-1 min-w-0 justify-self-end text-right @min-[880px]:col-start-3 @min-[880px]:w-full">{token && <PriceCell token={token} units={units ?? null} hidden={hidden} />}</div>
+    <div className="col-span-2 col-start-1 row-start-2 flex min-w-0 flex-wrap items-start gap-x-6 gap-y-1 @min-[880px]:contents">
+      <div className="min-w-0 @min-[880px]:col-start-4 @min-[880px]:row-start-1">
+        <div className="text-[12px] text-muted">{spendLabel}</div>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">{spendable}</div>
+      </div>
+      {pending !== undefined && (
+        <div className="min-w-0 @min-[880px]:col-start-5 @min-[880px]:row-start-1">
+          <div className="text-[12px] text-muted">Pending</div>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">{pending}</div>
+        </div>
+      )}
+    </div>
+    <div className="col-start-3 row-start-2 flex justify-end @min-[880px]:col-start-6 @min-[880px]:row-start-1">{menu}</div>
+  </div>
+);
+}
+
 function AssetTable({ ws, subject }: { ws: Workspace; subject: string }) {
   const { view, signer, revealed } = useSession();
   const acct = useAccountInfo(subject);
   const priv = usePrivate(ws);
   const views = priv.views;
   const tx = useNewTx();
-  // Fixed column grid shared by every row: token | chart | USD value | Spendable | Pending | menu.
-  // Narrow: chart hidden; token + value on top, Spendable / Pending below. Wide (card ≥ 880px): one slim line.
-  const Row = ({ sym, name, badge, token, units, hidden, spendable, pending, spendLabel = "Spendable", menu }: { sym: string; name: string; badge?: string; token?: TokenInfo; units?: bigint | null; hidden?: boolean; spendable: ReactNode; pending?: ReactNode; spendLabel?: string; menu?: ReactNode }) => (
-    <div className="grid min-h-16 grid-cols-[minmax(0,1fr)_auto_32px] items-center gap-x-3 gap-y-2 border-t border-ink/[0.06] px-4 py-3 first:border-t-0 @min-[880px]:grid-cols-[minmax(0,1.2fr)_64px_136px_236px_176px_32px] @min-[880px]:gap-x-5 @min-[880px]:px-5">
-      <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-3">
-        <TokenLogo symbol={sym} size={36} />
-        <div className="min-w-0">
-          <div className="flex items-center gap-1.5 truncate text-[15px]"><span>{sym}</span>{badge && <Badge tone="neutral">{badge}</Badge>}</div>
-          <div className="truncate text-[12px] text-muted">{name}</div>
-        </div>
-      </div>
-      <div className="hidden @min-[880px]:col-start-2 @min-[880px]:row-start-1 @min-[880px]:flex @min-[880px]:items-center @min-[880px]:justify-center">{token && <PriceChart token={token} />}</div>
-      <div className="col-start-2 row-start-1 min-w-0 justify-self-end text-right @min-[880px]:col-start-3 @min-[880px]:w-full">{token && <PriceCell token={token} units={units ?? null} hidden={hidden} />}</div>
-      <div className="col-span-2 col-start-1 row-start-2 flex min-w-0 flex-wrap items-start gap-x-6 gap-y-1 @min-[880px]:contents">
-        <div className="min-w-0 @min-[880px]:col-start-4 @min-[880px]:row-start-1">
-          <div className="text-[12px] text-muted">{spendLabel}</div>
-          <div className="flex min-w-0 flex-wrap items-center gap-2">{spendable}</div>
-        </div>
-        {pending !== undefined && (
-          <div className="min-w-0 @min-[880px]:col-start-5 @min-[880px]:row-start-1">
-            <div className="text-[12px] text-muted">Pending</div>
-            <div className="flex min-w-0 flex-wrap items-center gap-2">{pending}</div>
-          </div>
-        )}
-      </div>
-      <div className="col-start-3 row-start-2 flex justify-end @min-[880px]:col-start-6 @min-[880px]:row-start-1">{menu}</div>
-    </div>
-  );
   const dash = <span className="text-[15px] text-muted">—</span>;
   const muted = (text: string) => <span className="truncate text-[14px] text-muted">{text}</span>;
   if (view === "Public") {

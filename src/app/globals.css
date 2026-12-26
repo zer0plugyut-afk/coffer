@@ -273,6 +273,9 @@ fieldset {
   transition: transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
 }
+.roll-snap .roll-reel {
+  transition: none;
+}
 .roll-digit {
   display: block;
   height: 1em;
@@ -378,7 +381,9 @@ fieldset {
 .page-enter > div > :nth-child(n + 4) { animation-delay: 165ms; }
 /* While a route view transition runs, it animates the content; skip the entrance so the two don't stack. */
 html.vt-page .page-enter > *,
-html.vt-page .page-enter > div > * {
+html.vt-page .page-enter > div > *,
+.page-enter[data-vt-entered] > *,
+.page-enter[data-vt-entered] > div > * {
   animation: none;
 }
 
