@@ -142,6 +142,7 @@ export function PortfolioCard({ ws, subject, priv }: { ws: Workspace; subject: s
   const main = isPrivate ? prv : pub;
   const mainHidden = isPrivate && !!prv && !revealed.has("pf:private");
   const locked = isPrivate && !priv.unlocked;
+  const disconnected = ws.kind === "wallet" && !subject;
   return (
     <Card className="mt-4 p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
@@ -150,7 +151,9 @@ export function PortfolioCard({ ws, subject, priv }: { ws: Workspace; subject: s
             <Icon name="dollar" size={15} /> Portfolio value · {isPrivate ? "Private" : "Public"}
           </div>
           <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2.5">
-            {locked ? (
+            {disconnected ? (
+              <span className="text-[32px] leading-none tracking-[-0.04em] text-muted sm:text-[38px]">—</span>
+            ) : locked ? (
               <span className="inline-flex items-center gap-2 text-[16px] text-ink/70"><Icon name="lock" size={16} /> Unlock the private balance to see its value</span>
             ) : (
               <>

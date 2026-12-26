@@ -17,6 +17,7 @@ import { Icon } from "../kite/icons";
 import { KiteSelect } from "../kite/select";
 import { Badge, Button, Card, Empty, PageTitle, Pager, StatusNote, usePaged } from "../kite/ui";
 import { TokenLogo } from "./token-ui";
+import { ConnectButton } from "./connect";
 
 const fmtCompactUsd = (n: number | null | undefined) => {
   if (n === null || n === undefined || !Number.isFinite(n)) return "—";
@@ -179,7 +180,7 @@ export function BorrowView({ subject }: { subject: string }) {
 
       {/* Open private loan form */}
       <div className="mt-5">
-        {!unlocked ? (
+        {signer && !unlocked ? (
           <Card className="p-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
@@ -553,7 +554,7 @@ function OpenLoanCard({
 
           {err && <StatusNote tone="err">{err}</StatusNote>}
           {ok && <StatusNote tone="ok">{ok}</StatusNote>}
-          {colStroops > colSpendable && colStroops > 0n && (
+          {signer && colStroops > colSpendable && colStroops > 0n && (
             <StatusNote tone="warn">Collateral exceeds your spendable {colToken.symbol} balance.</StatusNote>
           )}
           {preview && preview.ltvPct > safeMaxLtv + 0.1 && (
@@ -563,9 +564,13 @@ function OpenLoanCard({
           )}
 
           <div className="pt-1">
+            {!signer ? (
+              <ConnectButton variant="primary" size="lg" />
+            ) : (
             <Button variant="primary" size="lg" icon="lock" onClick={() => void submit()} disabled={!canSubmit}>
               {phase ?? `Open private loan on ${venue?.name ?? "Blend"}`}
             </Button>
+            )}
           </div>
         </div>
 

@@ -11,6 +11,7 @@ import { AmountWell, LiveSteps, Modal, ProgressBars, Stepper, type LiveState } f
 import { Icon, type IconName } from "../kite/icons";
 import { Badge, Button, Card, Empty, PageTitle, Pager, Segmented, StatusNote, usePaged } from "../kite/ui";
 import { TokenLogo } from "./token-ui";
+import { ConnectButton } from "./connect";
 
 const XLM_T = EARN_TOKENS[0]!;
 const shareTokenFor = (v: EarnVenue) => EARN_SHARE_TOKENS[v];
@@ -330,6 +331,7 @@ function ActionCard({
   subject: string; venueId: EarnVenue; venue?: EarnVenueStats; unlocked: boolean; unlocking: boolean; onUnlock: () => Promise<void>;
 }) {
   const [mode, setMode] = useState<"Deposit" | "Withdraw">("Deposit");
+  const { signer } = useSession();
   return (
     <Card className="p-6">
       <div className="mb-4 flex items-center justify-between gap-2">
@@ -341,7 +343,12 @@ function ActionCard({
       </div>
       <Segmented options={["Deposit", "Withdraw"] as const} value={mode} onChange={setMode} label="Earn action" />
       <div className="mt-5">
-        {!unlocked ? (
+        {!signer ? (
+          <div>
+            <p className="text-[14px] leading-6 text-muted">Connect a wallet to deposit private cXLM into {venueId === "defindex" ? "DeFindex" : "Blend"} or withdraw your shares. Rates, TVL and charts stay live without connecting.</p>
+            <div className="mt-4"><ConnectButton variant="primary" /></div>
+          </div>
+        ) : !unlocked ? (
           <div>
             <p className="text-[14px] leading-6 text-muted">Unlock Earn to use your private cXLM and {shareTokenFor(venueId).symbol} shares. Your wallet asks for a signature once for each.</p>
             <Button variant="dark" className="mt-4 w-full" icon="unlock" loading={unlocking} onClick={() => void onUnlock()}>Unlock Earn</Button>

@@ -1,4 +1,5 @@
 "use client";
+import { ConnectModal } from "./connect";
 
 import { useMemo, useState, type MouseEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -127,6 +128,7 @@ function NewRequest({ subject, makers, isMaker }: { subject: string; makers: str
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [connectOpen, setConnectOpen] = useState(false);
   const ta = tokenByContract(a), tb = tokenByContract(b);
   const rate = useRate(ta, tb);
   const amount = parseAmount(amt);
@@ -263,7 +265,8 @@ function NewRequest({ subject, makers, isMaker }: { subject: string; makers: str
               {done && !err && <StatusNote tone="ok">Request posted. The quote shows up in My swaps in a few seconds.</StatusNote>}
             </div>
             <Button variant="dark" size="lg" className="mt-3 w-full" icon={busy ? undefined : "swap"} loading={!!busy}
-              disabled={!signer || !amount || !minimum || insufficient || blockers.length > 0} onClick={() => void post()}>{busy ?? cta}</Button>
+              disabled={!!signer && (!amount || !minimum || insufficient || blockers.length > 0)} onClick={() => (signer ? void post() : setConnectOpen(true))}>{busy ?? (!signer ? "Connect wallet to swap" : cta)}</Button>
+            <ConnectModal open={connectOpen} onOpenChange={setConnectOpen} />
           </>
         )}
       </div>

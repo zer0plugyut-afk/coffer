@@ -1,7 +1,5 @@
-import { AccountsPage } from "@/components/app/accounts";
-
-export const metadata = { title: "Your Accounts & Safes · Coffer (Wallet)" };
+import { redirect } from "next/navigation";
 
 export default function AppHome() {
-  return <AccountsPage />;
+  redirect("/app/wallet");
 }

@@ -53,7 +53,7 @@ export function AppShell({ children, ws }: { children: ReactNode; ws?: Workspace
                 {NAV_BOTTOM.map((n) => (
                   <NavItem key={n.seg} href={ws.base + n.seg} label={n.label} icon={n.icon} active={active(n.seg)} />
                 ))}
-                <NavItem href="/app" label="All Safes" icon="vault" active={false} />
+                <NavItem href="/app/safes" label="All Safes" icon="vault" active={false} />
                 <NavItem href="/" label="Coffer home" icon="arrow-left" active={false} />
               </nav>
             </aside>
@@ -169,7 +169,7 @@ function Switcher({ ws }: { ws: Workspace }) {
       <DropItem icon="plus" onSelect={() => router.push("/app/new")}>
         Create a Safe
       </DropItem>
-      <DropItem icon="vault" onSelect={() => router.push("/app")}>
+      <DropItem icon="vault" onSelect={() => router.push("/app/safes")}>
         All accounts and Safes
       </DropItem>
     </Dropdown>

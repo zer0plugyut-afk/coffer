@@ -26,7 +26,7 @@ const PROGRESS: { k: CreateStep; label: string; detail: string }[] = [
 
 export function NewSafeWizard() {
   const router = useRouter();
-  const { signer, ready, contacts, rememberSafe, nameOf } = useSession();
+  const { signer, contacts, rememberSafe, nameOf } = useSession();
   const acct = useAccountInfo(signer?.publicKey);
   const refresh = useRefreshAll();
   const [at, setAt] = useState(0);
@@ -47,7 +47,7 @@ export function NewSafeWizard() {
   const dupes = new Set(valid).size !== valid.length;
   const youIn = !!signer && valid.includes(signer.publicKey);
   const allValid = clean.every(isG);
-  const ok1 = name.trim().length > 0 && name.trim().length <= 32 && allValid && !dupes && youIn && clean.length >= 2 && threshold >= 1 && threshold <= clean.length;
+  const ok1 = name.trim().length > 0 && name.trim().length <= 32 && allValid && !dupes && (youIn || !signer) && clean.length >= 2 && threshold >= 1 && threshold <= clean.length;
   const busy = step !== null && step !== "done";
 
   const create = async () => {
@@ -89,12 +89,7 @@ export function NewSafeWizard() {
         <p className="mt-1 mb-6 text-[15px] text-muted">A shared account with a private balance. Nothing moves until enough co-signers approve.</p>
         <Stepper steps={STEPS} at={at} onPick={busy ? undefined : setAt} />
 
-        {!signer ? (
-          <Card className="mt-6 p-6">
-            <p className="text-[15px] text-ink/70">{ready ? "Connect the wallet you'll sign with. It becomes the first co-signer." : "Loading…"}</p>
-            {ready && <div className="mt-4"><ConnectButton variant="primary" /></div>}
-          </Card>
-        ) : at === 0 ? (
+        {at === 0 ? (
           <Card className="mt-6 space-y-5 p-5 sm:p-6">
             <div className="flex items-end gap-3">
               <AccountAvatar seed={name || "safe"} size={46} />
@@ -129,9 +124,9 @@ export function NewSafeWizard() {
                           spellCheck={false}
                                                     aria-label={`Co-signer ${i + 1}`}
                           aria-invalid={bad}
-                          className={`${inputCls} font-mono text-[13px] ${bad ? "ring-[#c43d3d]/50" : ""} ${v === signer.publicKey ? "pr-14" : ""}`}
+                          className={`${inputCls} font-mono text-[13px] ${bad ? "ring-[#c43d3d]/50" : ""} ${signer && v === signer.publicKey ? "pr-14" : ""}`}
                         />
-                        {v === signer.publicKey && <span className="absolute top-1/2 right-3 -translate-y-1/2"><Badge tone="blue">You</Badge></span>}
+                        {signer && v === signer.publicKey && <span className="absolute top-1/2 right-3 -translate-y-1/2"><Badge tone="blue">You</Badge></span>}
                         <KiteSuggest
                           open={suggest === i}
                           items={contacts
@@ -158,7 +153,7 @@ export function NewSafeWizard() {
               {owners.length < 10 && (
                 <Button size="sm" icon="plus" className="mt-3" onClick={() => setOwners([...owners, ""])}>Add co-signer</Button>
               )}
-              {!youIn && <p className="mt-2 text-[12px] text-[#c43d3d] dark:text-[#fb7185]">Your own address ({short(signer.publicKey, 4)}) must be one of the co-signers.</p>}
+              {signer && !youIn && <p className="mt-2 text-[12px] text-[#c43d3d] dark:text-[#fb7185]">Your own address ({short(signer.publicKey, 4)}) must be one of the co-signers.</p>}
               {dupes && <p className="mt-2 text-[12px] text-[#c43d3d] dark:text-[#fb7185]">Each co-signer can only appear once.</p>}
               {clean.some((v) => v && !isG(v)) && <p className="mt-2 text-[12px] text-[#c43d3d] dark:text-[#fb7185]">Stellar addresses start with G and are 56 characters long.</p>}
             </div>
@@ -197,7 +192,7 @@ export function NewSafeWizard() {
                 <div key={o} className="flex min-h-12 items-center gap-3 border-t border-ink/[0.06] px-4 py-2 first:border-t-0">
                   <PersonAvatar seed={o} size={28} />
                   <span className="min-w-0 flex-1 truncate font-mono text-[13px]">{nameOf(o) ? `${nameOf(o)} · ` : ""}{short(o, 8)}</span>
-                  {o === signer.publicKey && <Badge tone="blue">You</Badge>}
+                  {signer && o === signer.publicKey && <Badge tone="blue">You</Badge>}
                 </div>
               ))}
             </div>
@@ -209,7 +204,17 @@ export function NewSafeWizard() {
               )}
             </div>
             {err && <StatusNote tone="err" className="mt-4">{err}</StatusNote>}
-            {acct.data && !acct.data.funded ? (
+            {!signer ? (
+              <div className="mt-5">
+                <p className="mb-3 text-[13px] text-muted">Connect the wallet you will sign with. It becomes the first co-signer.</p>
+                <ConnectButton variant="primary" />
+              </div>
+            ) : signer && !youIn ? (
+              <div className="mt-5 flex gap-2">
+                <Button onClick={() => setAt(0)} icon="arrow-left">Back</Button>
+                <p className="self-center text-[13px] text-[#c43d3d] dark:text-[#fb7185]">Your own address ({short(signer.publicKey, 4)}) must be one of the co-signers.</p>
+              </div>
+            ) : acct.data && !acct.data.funded ? (
               <div className="mt-5"><p className="mb-3 text-[13px] text-muted">Your wallet needs test XLM to pay the network fee.</p><FundButton /></div>
             ) : (
               <div className="mt-5 flex gap-2">

@@ -37,23 +37,21 @@ export type Tab = "home" | "assets" | "transactions" | "swap" | "earn" | "borrow
 /** Picks the account the workspace looks at, then the tab. */
 export function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
   const { signer, ready } = useSession();
-  const subject = ws.kind === "wallet" ? (signer?.publicKey ?? null) : ws.address;
+  // Disconnected visitors see the full wallet with empty balances; actions ask them to connect.
+  const subject = (ws.kind === "wallet" ? (signer?.publicKey ?? "") : ws.address) ?? "";
   if (tab === "address-book") return <AddressBook />;
   if (tab === "auditor") return <Auditor ws={ws} />;
-  if (!subject) {
-    if (!ready) return <div className="pt-10 text-[14px] text-muted">Loading…</div>;
+  if (ws.kind === "wallet" && !signer && !ready) return <div className="pt-10 text-[14px] text-muted">Loading…</div>;
+  if (tab === "settings" && ws.kind === "wallet" && !signer)
     return (
-      <div className="pt-10">
-        <PageTitle>Personal wallet</PageTitle>
+      <div className="pt-8">
+        <PageTitle>Settings</PageTitle>
         <Card className="max-w-[520px] p-6">
-          <p className="text-[15px] leading-6 text-ink/70">Connect Varial Wallet, create a wallet with a passkey, or use a test key saved in this browser, to open your confidential wallet on Stellar Testnet.</p>
-          <div className="mt-5">
-            <ConnectButton size="lg" variant="primary" />
-          </div>
+          <p className="text-[15px] leading-6 text-ink/70">Connect a wallet to see your account settings and keys.</p>
+          <div className="mt-5"><ConnectButton size="md" variant="primary" /></div>
         </Card>
       </div>
     );
-  }
   if (tab === "settings") return ws.kind === "safe" ? <SafeSettings ws={ws} /> : <Settings subject={subject} />;
   if (tab === "assets") return <Assets ws={ws} subject={subject} />;
   if (tab === "transactions") return <Transactions ws={ws} subject={subject} />;
@@ -518,6 +516,18 @@ function Home({ ws, subject }: { ws: Workspace; subject: string }) {
       <PageTitle>{isWallet ? "Personal wallet" : safe.name}</PageTitle>
       <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
         <Card className="p-5 sm:p-6">
+          {isWallet && !signer ? (
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex min-w-0 items-center gap-3">
+                <AccountAvatar seed="wallet" size={44} />
+                <div className="min-w-0">
+                  <div className="text-[15px]">Not connected</div>
+                  <div className="text-[12px] text-muted">Connect a wallet to see your address and balances.</div>
+                </div>
+              </div>
+              <ConnectButton variant="primary" />
+            </div>
+          ) : (
           <div className="flex min-w-0 items-center gap-3">
             <AccountAvatar seed={subject} size={44} />
             <div className="min-w-0">
@@ -528,10 +538,13 @@ function Home({ ws, subject }: { ws: Workspace; subject: string }) {
               <Addr value={subject} />
             </div>
           </div>
+          )}
           <div className="mt-6 text-[13px] text-muted">{showPriv ? "Private balance" : "Public balance"}</div>
           <div className="mt-1 min-h-[46px]">
             {showPriv ? (
-              !priv.unlocked ? (
+              isWallet && !signer ? (
+                <span className="text-[34px] leading-none tracking-[-0.04em] text-muted sm:text-[40px]">—</span>
+              ) : !priv.unlocked ? (
                 priv.mine || !isWallet ? <UnlockCta ws={ws} /> : <span className="inline-flex items-center gap-2 text-[15px] text-ink/70"><Icon name="lock" size={16} /> {registered ? "Encrypted. Only this Safe's co-signers can read it." : "No private balance yet."}</span>
               ) : views ? (
                 <BalanceChips ws={ws} items={DEFAULT_TOKENS.map((t) => { const v = views[t.contract]; const reg = acct.data?.confidential.find((c) => c.token === t.contract)?.registered; return { id: `total:${t.symbol}`, symbol: t.symbol, token: (v ? !v.registered : reg === false) ? t.contract : undefined, value: v ? (v.registered ? fmtAmount(v.spendable + v.pending) : null) : reg === false ? null : "…" }; })} />
@@ -574,7 +587,9 @@ function Home({ ws, subject }: { ws: Workspace; subject: string }) {
           {isWallet ? (
             <div className="p-5 sm:p-6">
               <SectionTitle>Pending incoming</SectionTitle>
-              {!priv.unlocked ? (
+              {!signer ? (
+                <p className="text-[14px] leading-5 text-muted">Connect a wallet to see shielded funds and private payments waiting to be merged.</p>
+              ) : !priv.unlocked ? (
                 <p className="text-[14px] leading-5 text-muted">Unlock your private balance to see shielded funds and private payments waiting to be merged.</p>
               ) : pendingTokens.length > 0 ? (
                 <>
@@ -724,7 +739,9 @@ function AssetTable({ ws, subject }: { ws: Workspace; subject: string }) {
           const hidden = units !== null && !revealed.has(spendId) && !revealed.has(pendId);
           return (
             <Row key={t.contract} sym={t.symbol} badge={isBorrow ? "Borrow" : undefined} name={`${t.name} · private`} token={t} units={units} hidden={hidden}
-              {...(!priv.unlocked
+              {...(ws.kind === "wallet" && !signer
+                ? { spendable: dash, pending: dash }
+                : !priv.unlocked
                 ? priv.mine || ws.kind !== "wallet"
                   ? { spendable: <UnlockCta ws={ws} compact />, pending: dash }
                   : { spendable: muted(registered ? "Encrypted" : "Not set up"), pending: dash }

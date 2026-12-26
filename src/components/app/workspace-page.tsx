@@ -23,7 +23,7 @@ export function WorkspacePage({ kind, address, tab }: { kind: "wallet" | "safe";
         <div className="pt-16 text-center">
           <h1 className="text-[28px] tracking-[-0.03em]">That isn&apos;t a Safe address</h1>
           <p className="mt-2 text-[15px] text-muted">Safe addresses start with C and are 56 characters long.</p>
-          <Link href="/app" className="mt-6 inline-flex rounded-full bg-ink px-5 py-2.5 text-[15px] text-on-ink">Back to your accounts</Link>
+          <Link href="/app/safes" className="mt-6 inline-flex rounded-full bg-ink px-5 py-2.5 text-[15px] text-on-ink">Back to your accounts</Link>
         </div>
       </AppShell>
     );
