@@ -237,6 +237,40 @@ async function xoxnoAccountId() {
   }
 }
 
+function metaGet(k) {
+  return db.prepare("SELECT v FROM meta WHERE k = ?").get(k)?.v;
+}
+function metaSet(k, v) {
+  db.prepare("INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").run(k, String(v));
+}
+
+async function xoxnoCollateral(sac) {
+  const id = await xoxnoAccountId();
+  if (id === 0n) return 0n;
+  try {
+    return BigInt(await xoxnoRead("get_collateral_amount", [nativeToScVal(id, { type: "u64" }), hubKey(sac)]));
+  } catch {
+    return 0n;
+  }
+}
+
+// Remember an unwrap so a later venue failure does not unwrap the same collateral again.
+async function unwrapOnce(A, amount, key, alreadyOnVenue) {
+  if (metaGet(key)) return metaGet(key);
+  try {
+    const h = await unwrap(A, amount);
+    metaSet(key, h);
+    return h;
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    if (alreadyOnVenue && msg.includes("too low to unwrap") && (await alreadyOnVenue())) {
+      metaSet(key, "recovered");
+      return "recovered";
+    }
+    throw e;
+  }
+}
+
 async function xoxnoSupply(sac, amount) {
   const id = await xoxnoAccountId();
   const res = await sorobanCall(XOXNO_CTRL, "supply", [
@@ -262,12 +296,28 @@ async function xoxnoCall(method, sac, amount) {
 async function settleOnVenue(loan, action, colSac, debtSac, amount, debtAmt, full) {
   if (loan.venue === "xoxno") {
     if (action === "open") {
-      await xoxnoSupply(colSac, amount);
+      if (!metaGet(`borrow_xoxno_supplied_loan_${loan.id}`)) {
+        const supplied = await xoxnoSupply(colSac, amount);
+        metaSet(`borrow_xoxno_supplied_loan_${loan.id}`, supplied.hash);
+      }
       return xoxnoCall("borrow", debtSac, debtAmt);
     }
     if (action === "topup") return xoxnoSupply(colSac, amount);
-    const res = await xoxnoCall("repay", debtSac, amount);
-    if (full) await xoxnoCall("withdraw", colSac, BigInt(loan.collateral_amount));
+    const repayKey = `borrow_xoxno_repaid_loan_${loan.id}_${amount}`;
+    let res;
+    if (metaGet(repayKey)) {
+      res = { hash: metaGet(repayKey) };
+    } else {
+      res = await xoxnoCall("repay", debtSac, amount);
+      metaSet(repayKey, res.hash);
+    }
+    if (full) {
+      const withdrawKey = `borrow_xoxno_withdrew_loan_${loan.id}`;
+      if (!metaGet(withdrawKey)) {
+        const w = await xoxnoCall("withdraw", colSac, BigInt(loan.collateral_amount));
+        metaSet(withdrawKey, w.hash);
+      }
+    }
     return res;
   }
   const pool = isLegacyBlendLoan(loan) ? LEGACY_BLEND.pool : BLEND_POOL;
@@ -306,7 +356,11 @@ async function processEvent(ev) {
       const debtAmt = BigInt(loan.debt_amount);
       let settleTx = loan.settle_tx;
       if (!settleTx) {
-        await unwrap(colA, colAmt);
+        const unwrapTx = await unwrapOnce(colA, colAmt, `borrow_unwrap_${ev.id}`, loan.venue === "xoxno" ? async () => (await xoxnoCollateral(colSac)) >= colAmt : null);
+        if (loan.venue === "xoxno" && unwrapTx === "recovered" && !metaGet(`borrow_xoxno_supplied_loan_${loan.id}`) && (await xoxnoCollateral(colSac)) >= colAmt) {
+          // Supply already landed on an earlier attempt; only the borrow failed.
+          metaSet(`borrow_xoxno_supplied_loan_${loan.id}`, "recovered");
+        }
         const res = await settleOnVenue(loan, "open", colSac, debtSac, colAmt, debtAmt, false);
         settleTx = res.hash;
         db.prepare("UPDATE loans SET settle_tx = ?, note = ?, updated_at = ? WHERE id = ?").run(
@@ -321,13 +375,13 @@ async function processEvent(ev) {
       db.prepare("UPDATE loan_events SET status = 'settled', settle_tx = ?, note = NULL, updated_at = ? WHERE id = ?").run(settleTx, now(), ev.id);
       log("opened loan", loan.id, "settle=", settleTx, "payout=", payout.hash);
     } else if (ev.kind === "topup") {
-      await unwrap(colA, verified);
+      await unwrapOnce(colA, verified, `borrow_unwrap_${ev.id}`, null);
       const res = await settleOnVenue(loan, "topup", colSac, debtSac, verified, 0n, false);
       const settleTx = res.hash;
       db.prepare("UPDATE loan_events SET status = 'settled', settle_tx = ?, note = NULL, updated_at = ? WHERE id = ?").run(settleTx, now(), ev.id);
       log("topped up loan", loan.id, "add=", verified.toString(), "settle=", settleTx);
     } else if (ev.kind === "repay") {
-      await unwrap(debtA, verified);
+      await unwrapOnce(debtA, verified, `borrow_unwrap_${ev.id}`, null);
       const isFull = BigInt(loan.debt_amount) === 0n;
       const colAmt = BigInt(loan.collateral_amount);
       const res = await settleOnVenue(loan, "repay", colSac, debtSac, verified, 0n, isFull && colAmt > 0n);
