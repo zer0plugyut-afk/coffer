@@ -312,6 +312,18 @@ async function settleOnVenue(loan, action, colSac, debtSac, amount, debtAmt, ful
       metaSet(repayKey, res.hash);
     }
     if (full) {
+      // Interest can leave a dust debt after repaying the borrowed amount. Clear it before withdrawing collateral.
+      const id = await xoxnoAccountId();
+      let remaining = 0n;
+      try {
+        remaining = BigInt(await xoxnoRead("get_borrow_amount", [nativeToScVal(id, { type: "u64" }), hubKey(debtSac)]));
+      } catch {
+        remaining = 0n;
+      }
+      if (remaining > 0n) {
+        const dust = await xoxnoCall("repay", debtSac, remaining);
+        log("cleared XOXNO dust debt", loan.id, remaining.toString(), dust.hash);
+      }
       const withdrawKey = `borrow_xoxno_withdrew_loan_${loan.id}`;
       if (!metaGet(withdrawKey)) {
         const w = await xoxnoCall("withdraw", colSac, BigInt(loan.collateral_amount));
