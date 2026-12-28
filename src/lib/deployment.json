@@ -69,8 +69,8 @@
     "venues": {
       "blend": {
         "name": "Blend",
-        "subtitle": "Testnet V2 Lending Pool",
-        "pool": "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
+        "subtitle": "Testnet v2.1 Lending Pool",
+        "pool": "CB3447A446DY3USGWPIDXTNQHF5EX24XDQA2EN6TAZP62JTPBTNOA52Q",
         "asset": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
         "url": "https://www.blend.capital",
         "llamaSlug": "blend-pools-v2",
@@ -79,7 +79,17 @@
         "shareUnderlyingTx": "6ac2e6775459df9046951b5b6ba910c0b767e5e1508a90f06b33e5ba1ab7d694",
         "shareToken": "CA5R5O6ZOFJYNZXX2SUAMDHVQHP7RNKRXC4FZUS6LOLJPVYIG5GQ22HI",
         "shareTokenTx": "27d737c5e7ecff3d9e257e5a85a276b66e6bbf0cc4c99320b3c5a8ec7ef5f926",
-        "shareSymbol": "cBLEND"
+        "shareSymbol": "cBLEND",
+        "backstop": "CBGSFY6NR5TSCQJH5EGVMCFTHLZBCAO7YPIW426WSD46V3TESPA3U6DI",
+        "shareScale": {
+          "unitRate": "3590199517568",
+          "poolRateAtMigration": "1373498409843",
+          "migratedFrom": "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
+          "withdrawTx": "c2241fe8eecb6711a43e908941cf6bfbe0f72c5a11ad2e781d3fd493e2f863e9",
+          "supplyTx": "21230100adb333f2817acd9a1b74e736b05ff6ec2695ab6c6d75454b66585403",
+          "xlmMoved": "119632445544",
+          "migratedAt": "2026-12-28T15:19:07.386Z"
+        }
       },
       "defindex": {
         "name": "DeFindex",
@@ -107,12 +117,13 @@
     "venues": {
       "blend": {
         "name": "Blend",
-        "subtitle": "Testnet V2b Lending Pool",
-        "pool": "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
-        "oracle": "CCBTMXJW4BCEX2YCCOHQ5RX2C5CS6U4FZAYXFAL7LCB7GSAIHYVW4QLE",
+        "subtitle": "Testnet v2.1 Lending Pool",
+        "pool": "CB3447A446DY3USGWPIDXTNQHF5EX24XDQA2EN6TAZP62JTPBTNOA52Q",
+        "oracle": "CAZOKR2Y5E2OSWSIBRVZMJ47RUTQPIGVWSAQ2UISGAVC46XKPGDG5PKI",
         "url": "https://www.blend.capital",
         "llamaSlug": "blend-pools-v2",
-        "logo": "/brand/blend.webp"
+        "logo": "/brand/blend.webp",
+        "backstop": "CBGSFY6NR5TSCQJH5EGVMCFTHLZBCAO7YPIW426WSD46V3TESPA3U6DI"
       },
       "xoxno": {
         "name": "XOXNO Lending",
@@ -128,6 +139,15 @@
       }
     },
     "cCircleUsdc": "CCVDSKSVD7Q6K4HSOHXJPSDKNR6G4X2II7ZLVKATEIKL7JVHBM4LGQK3",
-    "cCircleUsdcTx": "66b05dc92f6d8ffa324b6f5807fb1cc89ebec11d67b06bf7838d56b6102df5d9"
+    "cCircleUsdcTx": "66b05dc92f6d8ffa324b6f5807fb1cc89ebec11d67b06bf7838d56b6102df5d9",
+    "blendUsdcIssuer": "GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56",
+    "blendUsdcSac": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+    "cBlendUsdc": "CAJUCY5Z2N6W7C4SNFQ2BWPU52WMNVKUHEXMMPOA76JRU67VX67VBWNC",
+    "cBlendUsdcTx": "a3eaaa751965c3bbaabdec0a4a02ce03db95d1d4829125ad0e6738effeef40e4",
+    "legacyBlend": {
+      "pool": "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
+      "oracle": "CCBTMXJW4BCEX2YCCOHQ5RX2C5CS6U4FZAYXFAL7LCB7GSAIHYVW4QLE",
+      "before": 1798472457608
+    }
   }
 }

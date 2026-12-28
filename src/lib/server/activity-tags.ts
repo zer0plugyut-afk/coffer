@@ -6,7 +6,7 @@ import { db } from "./db";
 
 /** Symbol for a token contract, including Circle Testnet cUSDC and retired legacy contracts. */
 function symOf(c: string): string {
-  if (BORROW?.cCircleUsdc === c) return "cUSDC";
+  if (BORROW?.cCircleUsdc === c || BORROW?.cBlendUsdc === c) return "cUSDC";
   const t = DEFAULT_TOKENS.find((x) => x.contract === c);
   if (t) return t.symbol;
   for (const [code, v] of Object.entries((deployment as unknown as { testTokens: Record<string, { legacy?: { confidential: string } }> }).testTokens)) {
@@ -84,7 +84,7 @@ export function tagEvents(address: string, events: IndexedEvent[]): (IndexedEven
     if (s) return { ...e, tag: s };
     let k = earn.get(e.txHash);
     // Fallback on the contract involved: private sends to or from the Earn batcher (only if not Circle cUSDC).
-    if (!k && EARN?.batcher && e.contract !== BORROW?.cCircleUsdc && (e.to === EARN.batcher || e.from === EARN.batcher)) {
+    if (!k && EARN?.batcher && e.contract !== BORROW?.cCircleUsdc && e.contract !== BORROW?.cBlendUsdc && (e.to === EARN.batcher || e.from === EARN.batcher)) {
       const shares = e.contract === EARN.cEarn || e.contract === EARN.venues.blend.shareToken || e.contract === EARN.venues.defindex.shareToken;
       k = e.to === EARN.batcher ? (shares ? "earn_withdraw" : "earn_deposit") : shares ? "earn_deposit" : "earn_withdraw";
     }

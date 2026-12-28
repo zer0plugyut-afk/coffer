@@ -110,7 +110,7 @@ function BatchVisual() {
 
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <div className="rounded-2xl bg-well p-4 ring-1 ring-inset ring-ink/[0.04]">
-          <VenueTag src="/brand/blend.webp" name="Blend" sub="Testnet V2 Pool" />
+          <VenueTag src="/brand/blend.webp" name="Blend" sub="Testnet v2.1 Pool" />
           <p className="mt-3 text-[13px] leading-[1.45] text-ink/60">Batch supplied to the pool. You receive private cBLEND shares.</p>
         </div>
         <div className="rounded-2xl bg-well p-4 ring-1 ring-inset ring-ink/[0.04]">
@@ -222,7 +222,7 @@ function LoanVisual() {
 
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
         {[
-          { src: "/brand/blend.webp", name: "Blend", sub: "Testnet V2b", ltv: 0.96, txt: "96%" },
+          { src: "/brand/blend.webp", name: "Blend", sub: "Testnet v2.1", ltv: 0.96, txt: "96%" },
           { src: "/brand/xoxno.svg", name: "XOXNO", sub: "Spoke 2", ltv: 0.89, txt: "89%" },
         ].map((v) => (
           <div key={v.name} className="rounded-2xl bg-well p-4 ring-1 ring-inset ring-ink/[0.04]">
@@ -256,8 +256,8 @@ export function BorrowSection() {
               intro="Post private cUSDC or cXLM as collateral and borrow the other asset on Blend or XOXNO Lending. The borrowed tokens arrive shielded, and the public ledger never links your wallet to your collateral, debt, LTV or liquidation price."
             />
             <ol className="mt-9">
-              <Step n={1} title="Shield your collateral" body="Shield test XLM or Circle Testnet USDC into private cXLM or cUSDC." />
-              <Step n={2} title="Pick a venue and a target" body="Choose Blend Testnet V2b or XOXNO Lending, then a borrow target: 25% safe, 50% balanced, 70% higher." />
+              <Step n={1} title="Shield your collateral" body="Shield test XLM, Blend Testnet USDC (Blend v2.1) or Circle Testnet USDC (XOXNO Lending) into private cXLM or cUSDC." />
+              <Step n={2} title="Pick a venue and a target" body="Choose Blend Testnet v2.1 or XOXNO Lending, then a borrow target: 25% safe, 50% balanced, 70% higher." />
               <Step n={3} title="Review safety before you sign" body="See your live LTV, health factor, borrow APR and exact liquidation price." />
               <Step n={4} title="Loan delivered privately" body="The Borrow batcher supplies your collateral, borrows on the venue and sends the loan to your private balance. Top up or repay any time." last />
             </ol>

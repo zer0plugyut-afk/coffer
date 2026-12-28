@@ -1,7 +1,7 @@
 import "server-only";
 import crypto from "node:crypto";
 import { Account, Address, BASE_FEE, Contract, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
-import { BORROW, NETWORK, accountUrl, isG } from "@/lib/config";
+import { BORROW, NETWORK, accountUrl, isG, isLegacyBlendLoan } from "@/lib/config";
 import {
   computeLoanMetrics, isBorrowAsset, isBorrowVenue, safeMaxLtvFor, verifyBorrowMessage,
   type BorrowAsset, type BorrowHistoryPoint, type BorrowLoan, type BorrowReserveMetrics, type BorrowResponse, type BorrowVenue, type BorrowVenueStats, type LoanEvent, type LoanStatus,
@@ -147,9 +147,9 @@ async function loadMarkets(): Promise<CachedMarket> {
     fetchLlama(xoxnoCfg.llamaSlug),
     simRead<{ bstop_rate?: number }>(server, blendCfg.pool, "get_config"),
     simRead<{ config?: Record<string, bigint | number>; data?: Record<string, bigint | number> }>(server, blendCfg.pool, "get_reserve", [new Address(BORROW.xlmSac).toScVal()]),
-    simRead<{ config?: Record<string, bigint | number>; data?: Record<string, bigint | number> }>(server, blendCfg.pool, "get_reserve", [new Address(BORROW.circleUsdcSac).toScVal()]),
+    simRead<{ config?: Record<string, bigint | number>; data?: Record<string, bigint | number> }>(server, blendCfg.pool, "get_reserve", [new Address(BORROW.blendUsdcSac).toScVal()]),
     simRead<{ price?: bigint | number }>(server, blendCfg.oracle, "lastprice", [stellarOracleAsset(BORROW.xlmSac)]),
-    simRead<{ price?: bigint | number }>(server, blendCfg.oracle, "lastprice", [stellarOracleAsset(BORROW.circleUsdcSac)]),
+    simRead<{ price?: bigint | number }>(server, blendCfg.oracle, "lastprice", [stellarOracleAsset(BORROW.blendUsdcSac)]),
   ]);
 
   const xlmPriceUsd =
@@ -163,7 +163,7 @@ async function loadMarkets(): Promise<CachedMarket> {
 
   const bstopRate = blendPoolCfg?.bstop_rate ? Number(blendPoolCfg.bstop_rate) / 1e7 : 0.1;
   const blendXlm = parseBlendReserve("XLM", BORROW.xlmSac, xlmPriceUsd, blendXlmRaw, bstopRate);
-  const blendUsdc = parseBlendReserve("USDC", BORROW.circleUsdcSac, usdcPriceUsd, blendUsdcRaw, bstopRate);
+  const blendUsdc = parseBlendReserve("USDC", BORROW.blendUsdcSac, usdcPriceUsd, blendUsdcRaw, bstopRate);
 
   // XOXNO Lending Testnet (Hub 1, Spoke 2: XLM & USDC)
   const haXlm = hubAssetScVal(xoxnoCfg.hubId, BORROW.xlmSac);
@@ -335,6 +335,7 @@ function enrichLoan(row: LoanRow, market: CachedMarket, events: LoanEvent[]): Bo
   return {
     id: row.id,
     venue: row.venue,
+    legacyBlend: isLegacyBlendLoan(row.venue, row.created_at),
     user: row.user,
     collateralAsset: row.collateral_asset,
     debtAsset: row.debt_asset,

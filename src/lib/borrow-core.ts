@@ -63,6 +63,8 @@ export type BorrowVenueStats = {
 export type BorrowLoan = {
   id: string;
   venue: BorrowVenue;
+  /** Blend loan opened before the switch to Blend Testnet v2.1: stays on Blend V2b and uses Circle Testnet USDC. */
+  legacyBlend?: boolean;
   user: string;
   collateralAsset: BorrowAsset;
   debtAsset: BorrowAsset;
@@ -111,7 +113,7 @@ export function safeMaxLtvFor(venue: BorrowVenue, colReserve: BorrowReserveMetri
 }
 
 /**
- * Exact collateralized loan risk metrics for both Blend Testnet V2b and XOXNO Lending Testnet:
+ * Exact collateralized loan risk metrics for both Blend Testnet v2.1 and XOXNO Lending Testnet:
  * - Blend: HF = (col * pCol * c_factor) / (debt * pDebt / l_factor)
  * - XOXNO: HF = (col * pCol * liqThreshold) / (debt * pDebt)
  * Liquidation price is always expressed in USD per 1 XLM:

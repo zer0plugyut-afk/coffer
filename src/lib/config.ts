@@ -151,16 +151,21 @@ type BorrowDeployment = {
   circleUsdcIssuer: string;
   circleUsdcSac: string;
   cCircleUsdc: string;
+  blendUsdcIssuer: string;
+  blendUsdcSac: string;
+  cBlendUsdc: string;
   xlmSac: string;
   cXlm: string;
+  legacyBlend?: { pool: string; oracle: string; before: number };
   venues: {
     blend: { name: string; subtitle: string; pool: string; oracle: string; url: string; llamaSlug: string; logo: string };
     xoxno: { name: string; subtitle: string; controller: string; pool: string; oracle: string; hubId: number; spokeId: number; url: string; llamaSlug: string; logo: string };
   };
 };
-/** Coffer Borrow: private collateralized borrowing on Blend Testnet V2b and XOXNO Lending Testnet. */
+/** Coffer Borrow: private collateralized borrowing on Blend Testnet v2.1 and XOXNO Lending Testnet. */
 export const BORROW = (deployment as unknown as { borrow: BorrowDeployment }).borrow;
 export const BORROW_XLM_TOKEN: TokenInfo = DEFAULT_TOKENS.find((t) => t.contract === BORROW.cXlm) ?? DEFAULT_TOKENS[0]!;
+/** Circle Testnet USDC, used by XOXNO Lending (and by Blend loans opened before the v2.1 switch). */
 export const BORROW_USDC_TOKEN: TokenInfo = {
   contract: BORROW.cCircleUsdc,
   symbol: "cUSDC",
@@ -171,4 +176,24 @@ export const BORROW_USDC_TOKEN: TokenInfo = {
   factory: CONTRACTS.factory,
   issuer: BORROW.circleUsdcIssuer,
 };
-export const BORROW_TOKENS: TokenInfo[] = [BORROW_XLM_TOKEN, BORROW_USDC_TOKEN];
+/** Blend's own Testnet USDC (issuer GATALTGT…), the USDC reserve of Blend's official Testnet v2.1 pool. Used by Blend Borrow. */
+export const BORROW_BLEND_USDC_TOKEN: TokenInfo = {
+  contract: BORROW.cBlendUsdc,
+  symbol: "cUSDC",
+  name: "Blend Testnet USDC",
+  underlying: BORROW.blendUsdcSac,
+  underlyingSymbol: "USDC",
+  decimals: DECIMALS,
+  factory: CONTRACTS.factory,
+  issuer: BORROW.blendUsdcIssuer,
+};
+/** The confidential USDC a Borrow venue uses: Blend v2.1 uses Blend Testnet USDC, XOXNO Lending uses Circle Testnet USDC. */
+export const borrowUsdcToken = (venue: "blend" | "xoxno", legacyBlend = false): TokenInfo =>
+  venue === "blend" && !legacyBlend ? BORROW_BLEND_USDC_TOKEN : BORROW_USDC_TOKEN;
+/** True for Blend loans opened before Coffer moved Blend Borrow to the v2.1 pool (they stay on Blend V2b with Circle USDC). */
+export const isLegacyBlendLoan = (venue: string, createdAt: number) =>
+  venue === "blend" && !!BORROW.legacyBlend && createdAt < BORROW.legacyBlend.before;
+export const BORROW_TOKENS: TokenInfo[] = [BORROW_XLM_TOKEN, BORROW_USDC_TOKEN, BORROW_BLEND_USDC_TOKEN];
+/** Both confidential USDC tokens used by Borrow: Circle Testnet USDC (XOXNO) and Blend Testnet USDC (Blend v2.1). */
+export const BORROW_USDC_TOKENS: TokenInfo[] = [BORROW_USDC_TOKEN, BORROW_BLEND_USDC_TOKEN];
+export const isBorrowUsdc = (contract: string) => BORROW_USDC_TOKENS.some((t) => t.contract === contract);

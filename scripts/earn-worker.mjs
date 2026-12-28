@@ -4,10 +4,10 @@
  * (Blend or DeFindex) and settles directly into Stellar Testnet Soroban contracts so only batch totals are public.
  *
  * Deposit batch:
- *   unwrap batch total cXLM -> supply into Blend TestnetV2 or deposit into DeFindex XLM Vault ->
+ *   unwrap batch total cXLM -> supply into Blend Testnet v2.1 or deposit into DeFindex XLM Vault ->
  *   mint matching cEARN shares and send each user their part privately.
  * Redeem batch:
- *   unwrap batch total cEARN -> withdraw XLM from Blend TestnetV2 or DeFindex XLM Vault ->
+ *   unwrap batch total cEARN -> withdraw XLM from Blend Testnet v2.1 or DeFindex XLM Vault ->
  *   wrap XLM into cXLM and send each user their part privately.
  *
  * Env: COFFER_EARN_STELLAR_SECRET (or COFFER_EARN_SECRETS_FILE for local runs).
@@ -200,6 +200,15 @@ function blendRequest(requestType, asset, amount) {
   ]);
 }
 
+// cBLEND shares were issued as Blend V2 bTokens. After moving the batcher's XLM to Blend v2.1, shares stay denominated
+// in the old V2 bToken unit (shareScale.unitRate), so existing holders keep the same XLM value and keep earning yield.
+const SCALE = E.venues.blend.shareScale ?? null;
+const S12 = 1_000_000_000_000n;
+async function blendRate() {
+  const reserve = await sorobanRead(BLEND_POOL, "get_reserve", [new Address(XLM_SAC).toScVal()]);
+  return BigInt(reserve.data.b_rate);
+}
+
 async function blendDeposit(amount) {
   const beforePos = await sorobanRead(BLEND_POOL, "get_positions", [new Address(ME).toScVal()]);
   const beforeB = BigInt(beforePos?.supply?.["0"] ?? beforePos?.supply?.[0] ?? 0n);
@@ -208,14 +217,22 @@ async function blendDeposit(amount) {
     xdr.ScVal.scvVec([blendRequest(0, XLM_SAC, amount)]),
   ]);
   const afterB = BigInt(res.val?.supply?.["0"] ?? res.val?.supply?.[0] ?? beforeB);
-  const shares = afterB > beforeB ? afterB - beforeB : amount;
+  const bTokens = afterB > beforeB ? afterB - beforeB : amount;
+  let shares = bTokens;
+  if (SCALE) {
+    const rate = await blendRate();
+    shares = (bTokens * rate) / BigInt(SCALE.unitRate);
+  }
   return { hash: res.hash, shares };
 }
 
 async function blendWithdraw(cEarnShares) {
-  const reserve = await sorobanRead(BLEND_POOL, "get_reserve", [new Address(XLM_SAC).toScVal()]);
-  const bRate = BigInt(reserve.data.b_rate);
-  const xlmOut = (cEarnShares * bRate) / 1_000_000_000_000n;
+  const bRate = await blendRate();
+  let xlmOut = (cEarnShares * bRate) / S12;
+  if (SCALE) {
+    // shares -> XLM at the old unit, grown by v2.1's b_rate increase since the migration
+    xlmOut = (cEarnShares * BigInt(SCALE.unitRate) * bRate) / (S12 * BigInt(SCALE.poolRateAtMigration));
+  }
   if (xlmOut <= 0n) throw new Error("zero withdraw amount");
   const res = await sorobanCall(BLEND_POOL, "submit", [
     new Address(ME).toScVal(), new Address(ME).toScVal(), new Address(ME).toScVal(),

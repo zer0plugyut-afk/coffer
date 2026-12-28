@@ -3,7 +3,7 @@ import { addTrustline } from "@/lib/client/earn";
 
 import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useRef, useState } from "react";
-import { BORROW_USDC_TOKEN, DEFAULT_TOKENS, fmtAmount, isC, isG, parseAmount, tokenByContract, type TokenInfo } from "@/lib/config";
+import { BORROW_USDC_TOKENS, isBorrowUsdc, DEFAULT_TOKENS, fmtAmount, isC, isG, parseAmount, tokenByContract, type TokenInfo } from "@/lib/config";
 import { TokenLogo, TokenPicker } from "./token-ui";
 import { friendlyError, sendPublicXlm, type Phase } from "@/lib/client/engine";
 import type { CofferWallet } from "@/lib/client/engine";
@@ -19,8 +19,8 @@ import { ConnectButton } from "./connect";
 import { useWorkspace } from "./shell";
 
 
-/** Wallet token pickers include Circle Testnet cUSDC (the Borrow token), deduped by contract. Safes keep the default list. */
-export const WALLET_TX_TOKENS: TokenInfo[] = [...DEFAULT_TOKENS, ...(BORROW_USDC_TOKEN ? [BORROW_USDC_TOKEN] : [])].filter(
+/** Wallet token pickers include the Borrow cUSDC tokens (Circle Testnet USDC and Blend Testnet USDC), deduped by contract. Safes keep the default list. */
+export const WALLET_TX_TOKENS: TokenInfo[] = [...DEFAULT_TOKENS, ...BORROW_USDC_TOKENS].filter(
   (t, i, all) => all.findIndex((x) => x.contract === t.contract) === i,
 );
 
@@ -418,7 +418,7 @@ function ShieldFlow({ close, token }: { close: () => void; token: string }) {
   const [amt, setAmt] = useState("");
   const { run, go, busy } = useRun();
   const amount = parseAmount(amt);
-  const circle = t.contract === BORROW_USDC_TOKEN.contract;
+  const circle = isBorrowUsdc(t.contract);
   const held = circle
     ? acct.data?.balances.find((b) => b.code === "USDC" && b.issuer === t.issuer)
     : acct.data?.balances.find((b) => b.code === u);
@@ -432,7 +432,7 @@ function ShieldFlow({ close, token }: { close: () => void; token: string }) {
   if (needsTrustline) {
     return (
       <div className="space-y-4">
-        <p className="text-[14px] leading-5 text-ink/70">Add the Circle Testnet USDC trustline first so your account can hold and shield this USDC.</p>
+        <p className="text-[14px] leading-5 text-ink/70">Add the {t.name} trustline first so your account can hold and shield this USDC.</p>
         {trustErr && <StatusNote tone="err">{trustErr}</StatusNote>}
         <Button
           variant="dark"
@@ -448,7 +448,7 @@ function ShieldFlow({ close, token }: { close: () => void; token: string }) {
               .finally(() => setTrustBusy(false));
           }}
         >
-          Add Circle USDC trustline
+          Add {t.name.replace(" USDC", "")} USDC trustline
         </Button>
       </div>
     );

@@ -1,6 +1,6 @@
 # Coffer (Wallet)
 
-Coffer (Wallet) is a confidential wallet for Stellar Testnet. It has six parts: a confidential personal wallet; a confidential M-of-N Safe with co-signers; private RFQ swaps with an auto-quoting market maker; native Stellar Earn on [Blend](https://www.blend.capital) and [DeFindex](https://www.defindex.io), where private cXLM deposits are batched directly into Stellar Testnet yield contracts; private Borrow on Blend Testnet V2b and [XOXNO Lending](https://xoxno.com), where encrypted cUSDC or cXLM collateral backs private loans; and an auditor view with selective disclosure. It is built on OpenZeppelin's Stellar confidential tokens: cXLM, cUSDC, cUSDT, cEURC and cWBTC, plus Circle Testnet cUSDC for borrowing. Balances, payment amounts, swap amounts, Earn positions and loan amounts stay encrypted, while the Stellar network still checks every private action with a zero-knowledge proof made in the browser.
+Coffer (Wallet) is a confidential wallet for Stellar Testnet. It has six parts: a confidential personal wallet; a confidential M-of-N Safe with co-signers; private RFQ swaps with an auto-quoting market maker; native Stellar Earn on [Blend](https://www.blend.capital) and [DeFindex](https://www.defindex.io), where private cXLM deposits are batched directly into Stellar Testnet yield contracts; private Borrow on Blend Testnet v2.1 and [XOXNO Lending](https://xoxno.com), where encrypted cUSDC or cXLM collateral backs private loans; and an auditor view with selective disclosure. It is built on OpenZeppelin's Stellar confidential tokens: cXLM, cUSDC, cUSDT, cEURC and cWBTC, plus Circle Testnet cUSDC for borrowing. Balances, payment amounts, swap amounts, Earn positions and loan amounts stay encrypted, while the Stellar network still checks every private action with a zero-knowledge proof made in the browser.
 
 Coffer runs on **Stellar Testnet only**. All tokens are test tokens with no value.
 
@@ -13,7 +13,7 @@ Coffer runs on **Stellar Testnet only**. All tokens are test tokens with no valu
 - [Overview](#overview)
 - [Features](#features)
 - [Earn (Blend & DeFindex on Stellar Testnet)](#earn-blend--defindex-on-stellar-testnet)
-- [Borrow (Blend V2b & XOXNO Lending on Stellar Testnet)](#borrow-blend-v2b--xoxno-lending-on-stellar-testnet)
+- [Borrow (Blend v2.1 & XOXNO Lending on Stellar Testnet)](#borrow-blend-v21--xoxno-lending-on-stellar-testnet)
 - [How privacy works](#how-privacy-works)
 - [Names in the app and on chain](#names-in-the-app-and-on-chain)
 - [Architecture](#architecture)
@@ -35,8 +35,8 @@ Coffer runs on **Stellar Testnet only**. All tokens are test tokens with no valu
 | **Confidential wallet and shielding** | Shield public XLM / USDC into private `cXLM` / `cUSDC`, merge pending funds, send privately and unshield. Balances are Pedersen commitments proven in the browser. UI: [`src/components/app/views.tsx`](src/components/app/views.tsx) and [`src/components/app/token-ui.tsx`](src/components/app/token-ui.tsx). Engine and proving: [`src/lib/client/engine.ts`](src/lib/client/engine.ts). |
 | **Passkey wallet** | Create and unlock a Stellar wallet with Face ID, Touch ID or a device passkey: [`src/lib/client/passkey-wallet.ts`](src/lib/client/passkey-wallet.ts), [`src/lib/client/passkey-crypto.ts`](src/lib/client/passkey-crypto.ts) and [`src/components/app/passkey.tsx`](src/components/app/passkey.tsx). |
 | **Confidential swaps** | Private RFQ swaps with an auto-quoting market maker, settled atomically by the Coffer Swap contract. Try [Swap](https://coffer.up.railway.app/app/wallet/swap). Contract: [`contracts/coffer-swap/src/lib.rs`](contracts/coffer-swap/src/lib.rs) and its [tests](contracts/coffer-swap/src/test.rs). Client: [`src/lib/client/swap.ts`](src/lib/client/swap.ts), [`src/lib/swap-core.ts`](src/lib/swap-core.ts), UI [`src/components/app/swap.tsx`](src/components/app/swap.tsx), maker bot [`scripts/maker-bot.mjs`](scripts/maker-bot.mjs). |
-| **Earn (Blend & DeFindex)** | Private `cXLM` deposits batched into Blend Testnet V2 or the DeFindex XLM vault, paid back as private `cBLEND` / `cDFX` shares. Try [Earn](https://coffer.up.railway.app/app/wallet/earn). Code: [`src/lib/earn-core.ts`](src/lib/earn-core.ts), [`src/lib/client/earn.ts`](src/lib/client/earn.ts), [`src/lib/server`](src/lib/server), UI [`src/components/app/earn.tsx`](src/components/app/earn.tsx), batcher [`scripts/earn-worker.mjs`](scripts/earn-worker.mjs). Details: [Earn](#earn-blend--defindex-on-stellar-testnet). |
-| **Lending & borrowing (Blend & XOXNO)** | Private loans against encrypted `cXLM` or Circle Testnet `cUSDC` collateral on Blend Testnet V2b or XOXNO Lending, with live LTV, health factor and liquidation price. Try [Borrow](https://coffer.up.railway.app/app/wallet/borrow). Code: [`src/lib/borrow-core.ts`](src/lib/borrow-core.ts), [`src/lib/client/borrow.ts`](src/lib/client/borrow.ts), UI [`src/components/app/borrow.tsx`](src/components/app/borrow.tsx), batcher [`scripts/borrow-worker.mjs`](scripts/borrow-worker.mjs). Details: [Borrow](#borrow-blend-v2b--xoxno-lending-on-stellar-testnet). |
+| **Earn (Blend & DeFindex)** | Private `cXLM` deposits batched into Blend Testnet v2.1 or the DeFindex XLM vault, paid back as private `cBLEND` / `cDFX` shares. Try [Earn](https://coffer.up.railway.app/app/wallet/earn). Code: [`src/lib/earn-core.ts`](src/lib/earn-core.ts), [`src/lib/client/earn.ts`](src/lib/client/earn.ts), [`src/lib/server`](src/lib/server), UI [`src/components/app/earn.tsx`](src/components/app/earn.tsx), batcher [`scripts/earn-worker.mjs`](scripts/earn-worker.mjs). Details: [Earn](#earn-blend--defindex-on-stellar-testnet). |
+| **Lending & borrowing (Blend & XOXNO)** | Private loans against encrypted `cXLM` or Circle Testnet `cUSDC` collateral on Blend Testnet v2.1 (Blend Testnet USDC) or XOXNO Lending (Circle Testnet USDC), with live LTV, health factor and liquidation price. Try [Borrow](https://coffer.up.railway.app/app/wallet/borrow). Code: [`src/lib/borrow-core.ts`](src/lib/borrow-core.ts), [`src/lib/client/borrow.ts`](src/lib/client/borrow.ts), UI [`src/components/app/borrow.tsx`](src/components/app/borrow.tsx), batcher [`scripts/borrow-worker.mjs`](scripts/borrow-worker.mjs). Details: [Borrow](#borrow-blend-v21--xoxno-lending-on-stellar-testnet). |
 | **Confidential M-of-N Safe** | Shared Safe with co-signers, a signature queue and private balances. Create one at [Create a Safe](https://coffer.up.railway.app/app/new). Contract: [`contracts/coffer-safe/src/lib.rs`](contracts/coffer-safe/src/lib.rs) and its [tests](contracts/coffer-safe/src/test.rs). Client: [`src/lib/client/safe.ts`](src/lib/client/safe.ts), [`src/lib/safe-core.ts`](src/lib/safe-core.ts), UI [`src/components/app/safe-ui.tsx`](src/components/app/safe-ui.tsx). |
 | **Auditor view and selective disclosure** | Read-only viewing links and single-payment proofs, in [Auditor & Proofs](https://coffer.up.railway.app/app/wallet/auditor). Code: [`src/lib/client/auditor.ts`](src/lib/client/auditor.ts), [`src/lib/client/viewing.ts`](src/lib/client/viewing.ts), [`src/lib/client/disclosure.ts`](src/lib/client/disclosure.ts), viewing page [`src/app/view/[address]/page.tsx`](src/app/view/[address]/page.tsx). |
 | **Deployed contracts** | All Stellar Testnet addresses: [Deployed contracts and tokens](#deployed-contracts-and-tokens-stellar-testnet) and [Earn and Borrow contracts](#earn-and-borrow-contracts-stellar-testnet), from [`src/lib/deployment.json`](src/lib/deployment.json). |
@@ -201,8 +201,7 @@ Get test XLM first, because a new account needs XLM before it can hold the other
 
 Earn yield on private `cXLM` natively on Stellar Testnet. Earn is in the personal wallet's sidebar at `/app/wallet/earn`. Coffer supports two live Stellar Testnet venues and pools deposits into batches per venue so each person's amount stays private and only batch totals touch the pool or vault:
 
-- **[Blend](https://www.blend.capital) Testnet V2 Pool** — [`CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF`](https://stellar.expert/explorer/testnet/contract/CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF)
-- **[Blend](https://www.blend.capital) Testnet v2.1 Pool** — [`CB3447A446DY3USGWPIDXTNQHF5EX24XDQA2EN6TAZP62JTPBTNOA52Q`](https://stellar.expert/explorer/testnet/contract/CB3447A446DY3USGWPIDXTNQHF5EX24XDQA2EN6TAZP62JTPBTNOA52Q). This is Blend's v2.1 testnet pool. Coffer Earn still supplies the Testnet V2 pool above.
+- **[Blend](https://www.blend.capital) Testnet v2.1 Pool** — [`CB3447A446DY3USGWPIDXTNQHF5EX24XDQA2EN6TAZP62JTPBTNOA52Q`](https://stellar.expert/explorer/testnet/contract/CB3447A446DY3USGWPIDXTNQHF5EX24XDQA2EN6TAZP62JTPBTNOA52Q). This is Blend's official v2.1 testnet pool, and it is the live pool Coffer Earn supplies. On Dec 28, 2026 the Earn batcher moved its existing XLM position (about 11,963 XLM) from the old Testnet V2 pool to this pool. Existing `cBLEND` shares keep their XLM value: they stay priced in the old pool's bToken unit, and that price grows with the v2.1 pool's b_rate.
 - **[DeFindex](https://www.defindex.io) XLM Yield Vault** — [`CCLV4H7WTLJQ7ATLHBBQV2WW3OINF3FOY5XZ7VPHZO7NH3D2ZS4GFSF6`](https://stellar.expert/explorer/testnet/contract/CCLV4H7WTLJQ7ATLHBBQV2WW3OINF3FOY5XZ7VPHZO7NH3D2ZS4GFSF6)
 
 | Step | Who | What happens |
@@ -210,7 +209,7 @@ Earn yield on private `cXLM` natively on Stellar Testnet. Earn is in the persona
 | Shield XLM | You | Claim test XLM from Friendbot, shield it into private `cXLM`, and merge to spendable. |
 | Deposit | You | Pick Blend or DeFindex and send private `cXLM` to the Earn batcher (`MIN_DEPOSIT = 1 cXLM`). |
 | Batched & Unwrapped | Batcher | Groups deposits per venue and unwraps only the batch total back to native XLM on Stellar Testnet. |
-| In vault | Batcher | Supplies native XLM directly into Blend Testnet V2 (`submit`) or deposits into DeFindex XLM Vault (`deposit`), mints matching `cBLEND` (Blend) or `cDFX` (DeFindex) shares, and sends each depositor their part privately. |
+| In vault | Batcher | Supplies native XLM directly into Blend Testnet v2.1 (`submit`) or deposits into DeFindex XLM Vault (`deposit`), mints matching `cBLEND` (Blend) or `cDFX` (DeFindex) shares, and sends each depositor their part privately. |
 
 Withdrawals run the reverse natively on Stellar Testnet: send private `cBLEND` or `cDFX` shares to the batcher for the venue you deposited into, then **Batched**, **Out of vault** (withdraws native XLM directly from Blend or DeFindex), and **Back in wallet** (wraps XLM into `cXLM` and sends each user their part privately).
 
@@ -218,7 +217,7 @@ The Earn UI displays live Stellar protocol TVLs and 90-day TVL history from Defi
 
 | Contract / Account | Stellar Testnet Address |
 | --- | --- |
-| Blend Testnet V2 Pool | [`CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF`](https://stellar.expert/explorer/testnet/contract/CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF) |
+| Blend Testnet v2.1 Pool | [`CB3447A446DY3USGWPIDXTNQHF5EX24XDQA2EN6TAZP62JTPBTNOA52Q`](https://stellar.expert/explorer/testnet/contract/CB3447A446DY3USGWPIDXTNQHF5EX24XDQA2EN6TAZP62JTPBTNOA52Q) |
 | DeFindex XLM Vault | [`CCLV4H7WTLJQ7ATLHBBQV2WW3OINF3FOY5XZ7VPHZO7NH3D2ZS4GFSF6`](https://stellar.expert/explorer/testnet/contract/CCLV4H7WTLJQ7ATLHBBQV2WW3OINF3FOY5XZ7VPHZO7NH3D2ZS4GFSF6) |
 | DeFindex Blend XLM Strategy | [`CDVLOSPJPQOTB6ZCWO5VSGTOLGMKTXSFWYTUP572GTPNOWX4F76X3HPM`](https://stellar.expert/explorer/testnet/contract/CDVLOSPJPQOTB6ZCWO5VSGTOLGMKTXSFWYTUP572GTPNOWX4F76X3HPM) |
 | Earn batcher (Stellar) | [`GBVHCN2DZKZJHQOX4YWM2OLLB7MIWYB4O3U3NORXSSV3WV2X37KS3B3S`](https://stellar.expert/explorer/testnet/account/GBVHCN2DZKZJHQOX4YWM2OLLB7MIWYB4O3U3NORXSSV3WV2X37KS3B3S) |
@@ -227,12 +226,13 @@ The Earn UI displays live Stellar protocol TVLs and 90-day TVL history from Defi
 | cDFX shares (DeFindex) | [`CDEGOJ63W3NVMDHIFHK5MJNOUZQBBZLPZDP4U4DE7MVG62MKGMFMXAVC`](https://stellar.expert/explorer/testnet/contract/CDEGOJ63W3NVMDHIFHK5MJNOUZQBBZLPZDP4U4DE7MVG62MKGMFMXAVC) |
 
 
-## Borrow (Blend V2b & XOXNO Lending on Stellar Testnet)
+## Borrow (Blend v2.1 & XOXNO Lending on Stellar Testnet)
 
-Borrow privately against encrypted collateral on Stellar Testnet. Borrow is in the personal wallet's sidebar at `/app/wallet/borrow`. You post private `cUSDC` (Circle Testnet cUSDC) or `cXLM` as collateral and borrow the other asset. The borrowed tokens arrive shielded in your private wallet. Coffer settles collateral and loans through a shared pooled vault (the Borrow batcher), so the public Stellar ledger never links your wallet to your own collateral, debt, LTV or liquidation price.
+Borrow privately against encrypted collateral on Stellar Testnet. Borrow is in the personal wallet's sidebar at `/app/wallet/borrow`. You post private `cUSDC` or `cXLM` as collateral and borrow the other asset. The borrowed tokens arrive shielded in your private wallet. Coffer settles collateral and loans through a shared pooled vault (the Borrow batcher), so the public Stellar ledger never links your wallet to your own collateral, debt, LTV or liquidation price.
 
-- **[Blend](https://www.blend.capital) Testnet V2b Pool** — [`CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW`](https://stellar.expert/explorer/testnet/contract/CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW)
-- **[Blend](https://www.blend.capital) Testnet v2.1 Pool** — [`CB3447A446DY3USGWPIDXTNQHF5EX24XDQA2EN6TAZP62JTPBTNOA52Q`](https://stellar.expert/explorer/testnet/contract/CB3447A446DY3USGWPIDXTNQHF5EX24XDQA2EN6TAZP62JTPBTNOA52Q). This is Blend's v2.1 testnet pool. Coffer Borrow still uses the Testnet V2b pool above, which lists Circle Testnet USDC.
+- **[Blend](https://www.blend.capital) Testnet v2.1 Pool** — [`CB3447A446DY3USGWPIDXTNQHF5EX24XDQA2EN6TAZP62JTPBTNOA52Q`](https://stellar.expert/explorer/testnet/contract/CB3447A446DY3USGWPIDXTNQHF5EX24XDQA2EN6TAZP62JTPBTNOA52Q). This is Blend's official v2.1 testnet pool, and it is the live pool Coffer Borrow uses for Blend loans.
+
+**Which USDC each venue uses.** Blend's v2.1 pool lists Blend's own Testnet USDC (`USDC:GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56`), not Circle's Testnet USDC. So Blend Borrow uses Blend Testnet USDC, wrapped as its own confidential `cUSDC`, and XOXNO Lending keeps using Circle Testnet USDC. The Borrow screen labels the USDC with its venue. For Blend USDC, the shield window adds the trustline and claims 1,000 Blend Testnet USDC from Coffer's faucet (`POST /api/borrow/faucet`, paid from Coffer's operator float), because Blend's own faucet skips USDC for accounts that already claimed it. Blend loans opened before the switch stay on the earlier Blend Testnet V2b pool ([`CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW`](https://stellar.expert/explorer/testnet/contract/CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW)) with Circle Testnet USDC, so they can still be topped up and repaid.
 - **[XOXNO Lending](https://xoxno.com) Testnet (Spoke 2)** — [`CBSGF6QOQAMPFBEVSYPEQHSZRIHJ6RCGUPCRDMUX36DEKRWFAO2PZB5A`](https://stellar.expert/explorer/testnet/contract/CBSGF6QOQAMPFBEVSYPEQHSZRIHJ6RCGUPCRDMUX36DEKRWFAO2PZB5A)
 
 Each venue card shows live Stellar TVL and 90-day TVL history from DefiLlama, live Testnet borrow and supply APRs, utilization, available liquidity and max LTV, read through Coffer's cached `/api/borrow` endpoint.
@@ -241,8 +241,8 @@ Each venue card shows live Stellar TVL and 90-day TVL history from DefiLlama, li
 
 | Step | What you do |
 | --- | --- |
-| 1. Shield collateral | Claim test XLM from Friendbot or official Circle Testnet USDC from [Circle's faucet](https://faucet.circle.com) (after adding the Circle Testnet USDC trustline), then shield it into private `cXLM` or `cUSDC`. |
-| 2. Pick a venue and pair | Choose Blend Testnet V2b or XOXNO Lending, the collateral asset (`cUSDC` or `cXLM`) and the borrow asset. |
+| 1. Shield collateral | Claim test XLM from Friendbot. For USDC, Blend Borrow uses Blend Testnet USDC (trustline plus Coffe's Blend USDC faucet in the shield window) and XOXNO Lending uses Circle Testnet USDC from [Circle's faucet](https://faucet.circle.com) (after adding the Circle trustline). Then shield it into private `cXLM` or `cUSDC`. |
+| 2. Pick a venue and pair | Choose Blend Testnet v2.1 or XOXNO Lending, the collateral asset (`cUSDC` or `cXLM`) and the borrow asset. |
 | 3. Review safety and borrow | Enter the collateral and borrow amounts, or pick a borrow target (25% safe, 50% balanced, 70% higher, Max safe). The loan safety preview shows your live LTV, health factor, estimated borrow APR and exact liquidation price before you sign. |
 | 4. Settlement | You send the encrypted collateral to the pooled vault. The Borrow batcher (`scripts/borrow-worker.mjs`) checks the transfer, supplies the collateral and borrows on the venue, then shields the borrowed tokens and sends them to your private balance. |
 
@@ -255,13 +255,15 @@ Each venue card shows live Stellar TVL and 90-day TVL history from DefiLlama, li
 
 | Contract / Account | Stellar Testnet Address |
 | --- | --- |
-| Blend Testnet V2b Pool | [`CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW`](https://stellar.expert/explorer/testnet/contract/CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW) |
-| Blend V2b Oracle | [`CCBTMXJW4BCEX2YCCOHQ5RX2C5CS6U4FZAYXFAL7LCB7GSAIHYVW4QLE`](https://stellar.expert/explorer/testnet/contract/CCBTMXJW4BCEX2YCCOHQ5RX2C5CS6U4FZAYXFAL7LCB7GSAIHYVW4QLE) |
+| Blend Testnet v2.1 Pool | [`CB3447A446DY3USGWPIDXTNQHF5EX24XDQA2EN6TAZP62JTPBTNOA52Q`](https://stellar.expert/explorer/testnet/contract/CB3447A446DY3USGWPIDXTNQHF5EX24XDQA2EN6TAZP62JTPBTNOA52Q) |
+| Blend v2.1 Oracle | [`CAZOKR2Y5E2OSWSIBRVZMJ47RUTQPIGVWSAQ2UISGAVC46XKPGDG5PKI`](https://stellar.expert/explorer/testnet/contract/CAZOKR2Y5E2OSWSIBRVZMJ47RUTQPIGVWSAQ2UISGAVC46XKPGDG5PKI) |
 | XOXNO Lending Controller | [`CCXRWJ6SIU2WPFEGLFGJVITPL57QAYIMIO6OAM2NBGNDQSSCK2FFV3F3`](https://stellar.expert/explorer/testnet/contract/CCXRWJ6SIU2WPFEGLFGJVITPL57QAYIMIO6OAM2NBGNDQSSCK2FFV3F3) |
 | XOXNO Lending Pool (Spoke 2) | [`CBSGF6QOQAMPFBEVSYPEQHSZRIHJ6RCGUPCRDMUX36DEKRWFAO2PZB5A`](https://stellar.expert/explorer/testnet/contract/CBSGF6QOQAMPFBEVSYPEQHSZRIHJ6RCGUPCRDMUX36DEKRWFAO2PZB5A) |
 | XOXNO Lending Oracle | [`CBMARXSYE56NPDLX42TTICM5GS5XQCYRD5VMCJME624TS6C2S53VETYU`](https://stellar.expert/explorer/testnet/contract/CBMARXSYE56NPDLX42TTICM5GS5XQCYRD5VMCJME624TS6C2S53VETYU) |
 | Circle Testnet USDC (Stellar Asset Contract) | [`CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`](https://stellar.expert/explorer/testnet/contract/CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA) |
-| Circle Testnet cUSDC wrapper | [`CCVDSKSVD7Q6K4HSOHXJPSDKNR6G4X2II7ZLVKATEIKL7JVHBM4LGQK3`](https://stellar.expert/explorer/testnet/contract/CCVDSKSVD7Q6K4HSOHXJPSDKNR6G4X2II7ZLVKATEIKL7JVHBM4LGQK3) |
+| Circle Testnet cUSDC wrapper (XOXNO Lending) | [`CCVDSKSVD7Q6K4HSOHXJPSDKNR6G4X2II7ZLVKATEIKL7JVHBM4LGQK3`](https://stellar.expert/explorer/testnet/contract/CCVDSKSVD7Q6K4HSOHXJPSDKNR6G4X2II7ZLVKATEIKL7JVHBM4LGQK3) |
+| Blend Testnet USDC (Stellar Asset Contract, Blend Borrow) | [`CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU`](https://stellar.expert/explorer/testnet/contract/CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU) |
+| Blend Testnet cUSDC wrapper (Blend Borrow) | [`CAJUCY5Z2N6W7C4SNFQ2BWPU52WMNVKUHEXMMPOA76JRU67VX67VBWNC`](https://stellar.expert/explorer/testnet/contract/CAJUCY5Z2N6W7C4SNFQ2BWPU52WMNVKUHEXMMPOA76JRU67VX67VBWNC) |
 | cXLM | [`CBR6SD575V3RXUXHEV6WRJLYHX6COT62DZVZO73D5GMQEZ7J72O726TN`](https://stellar.expert/explorer/testnet/contract/CBR6SD575V3RXUXHEV6WRJLYHX6COT62DZVZO73D5GMQEZ7J72O726TN) |
 | Borrow batcher (pooled vault) | [`GBVHCN2DZKZJHQOX4YWM2OLLB7MIWYB4O3U3NORXSSV3WV2X37KS3B3S`](https://stellar.expert/explorer/testnet/account/GBVHCN2DZKZJHQOX4YWM2OLLB7MIWYB4O3U3NORXSSV3WV2X37KS3B3S) |
 
@@ -348,7 +350,7 @@ The Connect dialog offers **Create wallet with passkey** next to Varial Wallet a
 | `/api/earn` | GET | Earn vault stats and history, recent batch totals and, with `?address=G…`, that account's Earn requests with their progress. Amounts are sealed. |
 | `/api/earn` | POST | Registers a private payment to the Earn batcher as a deposit or withdrawal, signed by the account. |
 | `/api/earn/faucet` | POST | 100 test USDC (Stellar Testnet USDC) from Coffer's operator, once an hour per account. |
-| `/api/borrow` | GET | Borrow venue stats (Blend V2b and XOXNO Lending reserves, APRs, LTV limits, DefiLlama TVL history) and, with `?address=G…`, that account's loans with their events and progress. Amounts are sealed. |
+| `/api/borrow` | GET | Borrow venue stats (Blend v2.1 and XOXNO Lending reserves, APRs, LTV limits, DefiLlama TVL history) and, with `?address=G…`, that account's loans with their events and progress. Amounts are sealed. |
 | `/api/borrow/open` | POST | Records a new loan after the account's private collateral transfer to the Borrow batcher, signed by the account. |
 | `/api/borrow/topup` | POST | Records an encrypted collateral top-up for a loan. |
 | `/api/borrow/repay` | POST | Records an encrypted loan repayment (partial or full). |
@@ -401,14 +403,13 @@ Earn and Borrow run entirely on Stellar Testnet. Addresses are in [`src/lib/depl
 
 | Contract / Account | Used by | Address |
 | --- | --- | --- |
-| Blend Testnet V2 Pool | Earn | [`CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF`](https://stellar.expert/explorer/testnet/contract/CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF) |
-| Blend Testnet v2.1 Pool | Reference | [`CB3447A446DY3USGWPIDXTNQHF5EX24XDQA2EN6TAZP62JTPBTNOA52Q`](https://stellar.expert/explorer/testnet/contract/CB3447A446DY3USGWPIDXTNQHF5EX24XDQA2EN6TAZP62JTPBTNOA52Q) |
+| Blend Testnet v2.1 Pool | Earn, Borrow | [`CB3447A446DY3USGWPIDXTNQHF5EX24XDQA2EN6TAZP62JTPBTNOA52Q`](https://stellar.expert/explorer/testnet/contract/CB3447A446DY3USGWPIDXTNQHF5EX24XDQA2EN6TAZP62JTPBTNOA52Q) |
 | DeFindex XLM Vault | Earn | [`CCLV4H7WTLJQ7ATLHBBQV2WW3OINF3FOY5XZ7VPHZO7NH3D2ZS4GFSF6`](https://stellar.expert/explorer/testnet/contract/CCLV4H7WTLJQ7ATLHBBQV2WW3OINF3FOY5XZ7VPHZO7NH3D2ZS4GFSF6) |
 | DeFindex Blend XLM Strategy | Earn | [`CDVLOSPJPQOTB6ZCWO5VSGTOLGMKTXSFWYTUP572GTPNOWX4F76X3HPM`](https://stellar.expert/explorer/testnet/contract/CDVLOSPJPQOTB6ZCWO5VSGTOLGMKTXSFWYTUP572GTPNOWX4F76X3HPM) |
 | cBLEND shares | Earn | [`CA5R5O6ZOFJYNZXX2SUAMDHVQHP7RNKRXC4FZUS6LOLJPVYIG5GQ22HI`](https://stellar.expert/explorer/testnet/contract/CA5R5O6ZOFJYNZXX2SUAMDHVQHP7RNKRXC4FZUS6LOLJPVYIG5GQ22HI) |
 | cDFX shares | Earn | [`CDEGOJ63W3NVMDHIFHK5MJNOUZQBBZLPZDP4U4DE7MVG62MKGMFMXAVC`](https://stellar.expert/explorer/testnet/contract/CDEGOJ63W3NVMDHIFHK5MJNOUZQBBZLPZDP4U4DE7MVG62MKGMFMXAVC) |
-| Blend Testnet V2b Pool | Borrow | [`CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW`](https://stellar.expert/explorer/testnet/contract/CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW) |
-| Blend V2b Oracle | Borrow | [`CCBTMXJW4BCEX2YCCOHQ5RX2C5CS6U4FZAYXFAL7LCB7GSAIHYVW4QLE`](https://stellar.expert/explorer/testnet/contract/CCBTMXJW4BCEX2YCCOHQ5RX2C5CS6U4FZAYXFAL7LCB7GSAIHYVW4QLE) |
+| Blend v2.1 Oracle | Borrow | [`CAZOKR2Y5E2OSWSIBRVZMJ47RUTQPIGVWSAQ2UISGAVC46XKPGDG5PKI`](https://stellar.expert/explorer/testnet/contract/CAZOKR2Y5E2OSWSIBRVZMJ47RUTQPIGVWSAQ2UISGAVC46XKPGDG5PKI) |
+| Blend Testnet V2b Pool | Legacy Blend loans only | [`CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW`](https://stellar.expert/explorer/testnet/contract/CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW) |
 | XOXNO Lending Controller | Borrow | [`CCXRWJ6SIU2WPFEGLFGJVITPL57QAYIMIO6OAM2NBGNDQSSCK2FFV3F3`](https://stellar.expert/explorer/testnet/contract/CCXRWJ6SIU2WPFEGLFGJVITPL57QAYIMIO6OAM2NBGNDQSSCK2FFV3F3) |
 | XOXNO Lending Pool (Spoke 2) | Borrow | [`CBSGF6QOQAMPFBEVSYPEQHSZRIHJ6RCGUPCRDMUX36DEKRWFAO2PZB5A`](https://stellar.expert/explorer/testnet/contract/CBSGF6QOQAMPFBEVSYPEQHSZRIHJ6RCGUPCRDMUX36DEKRWFAO2PZB5A) |
 | Circle Testnet cUSDC wrapper | Borrow | [`CCVDSKSVD7Q6K4HSOHXJPSDKNR6G4X2II7ZLVKATEIKL7JVHBM4LGQK3`](https://stellar.expert/explorer/testnet/contract/CCVDSKSVD7Q6K4HSOHXJPSDKNR6G4X2II7ZLVKATEIKL7JVHBM4LGQK3) |

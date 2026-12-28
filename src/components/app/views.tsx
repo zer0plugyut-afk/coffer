@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AUDITOR_ID, BORROW_USDC_TOKEN, CONTRACTS, DEFAULT_TOKENS, OPERATOR, fmtAmount, isG, short, tokenByContract, type TokenInfo } from "@/lib/config";
+import { AUDITOR_ID, BORROW_USDC_TOKEN, BORROW_BLEND_USDC_TOKEN, BORROW_USDC_TOKENS, isBorrowUsdc, CONTRACTS, DEFAULT_TOKENS, OPERATOR, fmtAmount, isG, short, tokenByContract, type TokenInfo } from "@/lib/config";
 import { friendlyError, type Phase, type PrivateAccount, type PrivateView } from "@/lib/client/engine";
 import { burnerSecret } from "@/lib/client/signers";
 import { passkeyRecoverySecret, removePasskeyWallet } from "@/lib/client/passkey-wallet";
@@ -106,7 +106,8 @@ function useAllTransferAmounts(accounts: Record<string, PrivateAccount>) {
   const r3 = useTransferAmounts(list[3] ?? null);
   const r4 = useTransferAmounts(list[4] ?? null);
   const r5 = useTransferAmounts(accounts[BORROW_USDC_TOKEN.contract] ?? null);
-  return { ...(r0.data ?? {}), ...(r1.data ?? {}), ...(r2.data ?? {}), ...(r3.data ?? {}), ...(r4.data ?? {}), ...(r5.data ?? {}) } as Record<string, string>;
+  const r6 = useTransferAmounts(accounts[BORROW_BLEND_USDC_TOKEN.contract] ?? null);
+  return { ...(r0.data ?? {}), ...(r1.data ?? {}), ...(r2.data ?? {}), ...(r3.data ?? {}), ...(r4.data ?? {}), ...(r5.data ?? {}), ...(r6.data ?? {}) } as Record<string, string>;
 }
 
 function useNewTx() {
@@ -503,7 +504,7 @@ function Home({ ws, subject }: { ws: Workspace; subject: string }) {
   const { view } = useSession();
   const showPriv = view === "Private";
   const views = priv.views;
-  const assetTokens = isWallet ? [...DEFAULT_TOKENS, BORROW_USDC_TOKEN] : DEFAULT_TOKENS;
+  const assetTokens = isWallet ? [...DEFAULT_TOKENS, ...BORROW_USDC_TOKENS] : DEFAULT_TOKENS;
   const pendingTokens = assetTokens.filter((t) => (views?.[t.contract]?.pending ?? 0n) > 0n);
   const actions: { k: TxKind; label: string; icon: IconName }[] = [
     { k: "send", label: "Send privately", icon: "lock" },
@@ -599,7 +600,7 @@ function Home({ ws, subject }: { ws: Workspace; subject: string }) {
                     {pendingTokens.map((t) => (
                       <div key={t.contract} className="flex items-center gap-2.5">
                         <TokenLogo symbol={t.symbol} size={24} />
-                        <Sealed id={t.contract === BORROW_USDC_TOKEN.contract ? "pending:circle-usdc" : `pending:${t.symbol}`} value={fmtAmount(views![t.contract]!.pending)} unit={t.symbol} />
+                        <Sealed id={isBorrowUsdc(t.contract) ? `pending:borrow-usdc:${t.contract}` : `pending:${t.symbol}`} value={fmtAmount(views![t.contract]!.pending)} unit={t.symbol} />
                       </div>
                     ))}
                   </div>
@@ -706,7 +707,7 @@ function AssetTable({ ws, subject }: { ws: Workspace; subject: string }) {
   if (view === "Public") {
     const bals = acct.data?.balances ?? [];
     // Hide the raw classic USDC / USDT trustlines that back cUSDC / cUSDT; those balances already show on the token rows.
-    const tableTokens = ws.kind === "wallet" ? [...DEFAULT_TOKENS, BORROW_USDC_TOKEN] : DEFAULT_TOKENS;
+    const tableTokens = ws.kind === "wallet" ? [...DEFAULT_TOKENS, ...BORROW_USDC_TOKENS] : DEFAULT_TOKENS;
     const others = bals.filter((b) => b.issuer && !tableTokens.some((t) => t.issuer === b.issuer && t.underlyingSymbol === b.code));
     return (
       <>
@@ -714,11 +715,11 @@ function AssetTable({ ws, subject }: { ws: Workspace; subject: string }) {
         <Card className="@container overflow-hidden">
           {tableTokens.map((t) => {
             const u = t.underlyingSymbol;
-            const isBorrow = t.contract === BORROW_USDC_TOKEN.contract;
+            const isBorrow = isBorrowUsdc(t.contract);
             const b = isBorrow ? bals.find((x) => x.code === "USDC" && x.issuer === t.issuer) : bals.find((x) => x.code === u && !x.issuer);
-            const id = isBorrow ? "a:circle-usdc" : u === "XLM" ? "a:xlm" : `a:${u}`;
+            const id = isBorrow ? `a:borrow-usdc:${t.contract}` : u === "XLM" ? "a:xlm" : `a:${u}`;
             return (
-              <Row key={t.contract} sym={u} badge={isBorrow ? "Borrow" : undefined} name={`${tokenName(t)} · public`} token={t} units={acct.data ? BigInt(b?.amount ?? "0") : null} spendLabel="Balance"
+              <Row key={t.contract} sym={u} badge={isBorrow ? (t.contract === BORROW_BLEND_USDC_TOKEN.contract ? "Blend Borrow" : "XOXNO Borrow") : undefined} name={`${tokenName(t)} · public`} token={t} units={acct.data ? BigInt(b?.amount ?? "0") : null} spendLabel="Balance"
                 spendable={<Sealed id={id} value={acct.data ? fmtAmount(b?.amount ?? "0") : null} unit={u} />} menu={<AssetActions ws={ws} token={t.contract} start={tx.start} />} />
             );
           })}
@@ -734,16 +735,16 @@ function AssetTable({ ws, subject }: { ws: Workspace; subject: string }) {
     <>
       {tx.modal}
       <Card className="@container overflow-hidden">
-        {(ws.kind === "wallet" ? [...DEFAULT_TOKENS, BORROW_USDC_TOKEN] : DEFAULT_TOKENS).map((t) => {
-          const isBorrow = t.contract === BORROW_USDC_TOKEN.contract;
+        {(ws.kind === "wallet" ? [...DEFAULT_TOKENS, ...BORROW_USDC_TOKENS] : DEFAULT_TOKENS).map((t) => {
+          const isBorrow = isBorrowUsdc(t.contract);
           const pv = views?.[t.contract];
           const registered = acct.data?.confidential.find((c) => c.token === t.contract)?.registered;
           const units = priv.unlocked && pv?.registered ? pv.spendable + pv.pending : null;
-          const spendId = isBorrow ? "a:spend:circle-usdc" : t.symbol === "cXLM" ? "a:spend" : `a:spend:${t.symbol}`;
-          const pendId = isBorrow ? "a:pend:circle-usdc" : t.symbol === "cXLM" ? "a:pend" : `a:pend:${t.symbol}`;
+          const spendId = isBorrow ? `a:spend:borrow-usdc:${t.contract}` : t.symbol === "cXLM" ? "a:spend" : `a:spend:${t.symbol}`;
+          const pendId = isBorrow ? `a:pend:borrow-usdc:${t.contract}` : t.symbol === "cXLM" ? "a:pend" : `a:pend:${t.symbol}`;
           const hidden = units !== null && !revealed.has(spendId) && !revealed.has(pendId);
           return (
-            <Row key={t.contract} sym={t.symbol} badge={isBorrow ? "Borrow" : undefined} name={`${t.name} · private`} token={t} units={units} hidden={hidden}
+            <Row key={t.contract} sym={t.symbol} badge={isBorrow ? (t.contract === BORROW_BLEND_USDC_TOKEN.contract ? "Blend Borrow" : "XOXNO Borrow") : undefined} name={`${t.name} · private`} token={t} units={units} hidden={hidden}
               {...(ws.kind === "wallet" && !signer
                 ? { spendable: dash, pending: dash }
                 : !priv.unlocked

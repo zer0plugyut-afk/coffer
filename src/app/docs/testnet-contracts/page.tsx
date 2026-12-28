@@ -52,9 +52,9 @@ export default function Page() {
           ["Test EURC", "Coffer's mintable test EURC. The Testnet faucet mints it.", <AddrCopy key="te" value={DEFAULT_TOKENS.find((t) => t.underlyingSymbol === "EURC")!.underlying} />],
           ["Test WBTC", "Coffer's mintable test WBTC. The Testnet faucet mints it.", <AddrCopy key="tw" value={DEFAULT_TOKENS.find((t) => t.underlyingSymbol === "WBTC")!.underlying} />],
           ["Test USDT", "Classic Stellar Testnet USDT (USDT:GDXABUSRHP4YA5CELHLNJQ4M3TX2BSJ6PEMDFCG2RA4PQLAQLRMFFQAN) through its Stellar Asset Contract. Backs cUSDT.", <AddrCopy key="tt" value={DEFAULT_TOKENS.find((t) => t.underlyingSymbol === "USDT")!.underlying} />],
-          ["Blend Testnet V2 Pool", <>Native Stellar Testnet lending pool (<A href={EARN.venues.blend.url}>Blend</A>) used by Coffer Earn for batched XLM yield.</>, <AddrCopy key="bp" value={EARN.venues.blend.pool} />],
+          ["Blend Testnet v2.1 Pool", <>Native Stellar Testnet lending pool (<A href={EARN.venues.blend.url}>Blend</A>) used by Coffer Earn for batched XLM yield.</>, <AddrCopy key="bp" value={EARN.venues.blend.pool} />],
           ["DeFindex XLM Vault", <>Native Stellar Testnet yield vault (<A href={EARN.venues.defindex.url}>DeFindex</A>) used by Coffer Earn for batched XLM yield.</>, <AddrCopy key="dv" value={EARN.venues.defindex.vault} />],
-          ["cBLEND shares", "Confidential share token issued for batched Earn positions on Blend Testnet V2.", <AddrCopy key="cb" value={EARN.venues.blend.shareToken} />],
+          ["cBLEND shares", "Confidential share token issued for batched Earn positions on Blend Testnet v2.1.", <AddrCopy key="cb" value={EARN.venues.blend.shareToken} />],
           ["cDFX shares", "Confidential share token issued for batched Earn positions on DeFindex XLM Vault.", <AddrCopy key="cd" value={EARN.venues.defindex.shareToken} />],
           ["Registry manager", "The Coffer account that manages the auditor registry and pays for Safe auditor registrations.", <AddrCopy key="o" value={OPERATOR} />],
         ]}

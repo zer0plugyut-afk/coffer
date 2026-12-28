@@ -16,6 +16,7 @@ g.__cofferIdx ??= { last: 0 };
 function tokenContracts(): string[] {
   const list = (db().prepare("SELECT contract FROM tokens").all() as { contract: string }[]).map((r) => r.contract);
   if (BORROW?.cCircleUsdc && !list.includes(BORROW.cCircleUsdc)) list.push(BORROW.cCircleUsdc);
+  if (BORROW?.cBlendUsdc && !list.includes(BORROW.cBlendUsdc)) list.push(BORROW.cBlendUsdc);
   return list;
 }
 

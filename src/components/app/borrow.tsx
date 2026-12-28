@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BORROW_USDC_TOKEN, BORROW_XLM_TOKEN, fmtAmount, parseAmount, short, txUrl } from "@/lib/config";
+import { BORROW_BLEND_USDC_TOKEN, BORROW_USDC_TOKEN, BORROW_XLM_TOKEN, borrowUsdcToken, fmtAmount, parseAmount, short, txUrl } from "@/lib/config";
+import { addTrustline } from "@/lib/client/earn";
 import {
   computeLoanMetrics, safeMaxLtvFor,
   type BorrowAsset, type BorrowHistoryPoint, type BorrowLoan, type BorrowVenue, type BorrowVenueStats,
@@ -46,7 +47,11 @@ const fmtDate = (ms: number) =>
 
 const toInput = (v: bigint) => (Number(v) / 1e7).toString();
 
-const tokenFor = (asset: BorrowAsset) => (asset === "USDC" ? BORROW_USDC_TOKEN : BORROW_XLM_TOKEN);
+/** XLM is always cXLM. USDC depends on the venue: Blend v2.1 uses Blend Testnet USDC, XOXNO uses Circle Testnet USDC. */
+const tokenFor = (asset: BorrowAsset, venue: BorrowVenue, legacyBlend = false) =>
+  asset === "USDC" ? borrowUsdcToken(venue, legacyBlend) : BORROW_XLM_TOKEN;
+const usdcLabel = (venue: BorrowVenue, legacyBlend = false) => (venue === "blend" && !legacyBlend ? "Blend Testnet" : "Circle Testnet");
+const loanTokenFor = (asset: BorrowAsset, loan: BorrowLoan) => tokenFor(asset, loan.venue, !!loan.legacyBlend);
 
 function hfTone(hf: number): "green" | "amber" | "red" {
   if (hf >= 1.5) return "green";
@@ -74,10 +79,11 @@ export function BorrowView({ subject }: { subject: string }) {
 
   const debtAsset: BorrowAsset = collateralAsset === "USDC" ? "XLM" : "USDC";
 
-  const unlocked = !!wallets[BORROW_XLM_TOKEN.contract] && !!wallets[BORROW_USDC_TOKEN.contract];
+  const unlocked = !!wallets[BORROW_XLM_TOKEN.contract] && !!wallets[BORROW_USDC_TOKEN.contract] && !!wallets[BORROW_BLEND_USDC_TOKEN.contract];
   const unlockBorrow = async () => {
     await unlockToken(BORROW_XLM_TOKEN.contract);
     await unlockToken(BORROW_USDC_TOKEN.contract);
+    await unlockToken(BORROW_BLEND_USDC_TOKEN.contract);
   };
   useEffect(() => {
     if ((signer?.kind === "burner" || signer?.kind === "passkey") && !unlocked) void unlockBorrow();
@@ -106,7 +112,7 @@ export function BorrowView({ subject }: { subject: string }) {
           const v = id === "blend" ? blend : xoxno;
           const active = venueId === id;
           const label = id === "blend" ? "Blend" : "XOXNO Lending";
-          const sub = id === "blend" ? "Testnet V2b Lending Pool" : "Testnet Spoke 2 (XLM & USDC)";
+          const sub = id === "blend" ? "Testnet v2.1 Lending Pool" : "Testnet Spoke 2 (XLM & USDC)";
           const logo = id === "blend" ? "/brand/blend.webp" : "/brand/xoxno.svg";
           const xlmBr = v?.reserves.XLM.borrowAprPct;
           const usdcBr = v?.reserves.USDC.borrowAprPct;
@@ -243,6 +249,7 @@ export function BorrowView({ subject }: { subject: string }) {
       {shieldModal && (
         <ShieldHelperModal
           asset={shieldModal}
+          venue={venueId}
           subject={subject}
           onClose={() => setShieldModal(null)}
         />
@@ -295,8 +302,8 @@ function OpenLoanCard({
 }) {
   const qc = useQueryClient();
   const { signer, wallets } = useSession();
-  const colToken = tokenFor(collateralAsset);
-  const debtToken = tokenFor(debtAsset);
+  const colToken = tokenFor(collateralAsset, venueId);
+  const debtToken = tokenFor(debtAsset, venueId);
   const colWallet = wallets[colToken.contract];
   const debtWallet = wallets[debtToken.contract];
   const colView = usePrivateView(colToken.contract);
@@ -406,7 +413,17 @@ function OpenLoanCard({
           <Button size="sm" icon="shield" onClick={() => onOpenShield(collateralAsset)}>
             Shield {collateralAsset}
           </Button>
-          {collateralAsset === "USDC" && (
+          {collateralAsset === "USDC" && venueId === "blend" && (
+            <button
+              type="button"
+              onClick={() => onOpenShield("USDC")}
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-well px-3 text-[13px] text-ink/75 transition-colors hover:text-ink"
+            >
+              <Icon name="faucet" size={14} />
+              Get Blend USDC
+            </button>
+          )}
+          {collateralAsset === "USDC" && venueId !== "blend" && (
             <a
               href="https://faucet.circle.com"
               target="_blank"
@@ -443,7 +460,7 @@ function OpenLoanCard({
                       <span className="flex items-center gap-2">
                         <TokenLogo symbol="cUSDC" size={20} />
                         <span>cUSDC</span>
-                        <span className="text-[12px] text-muted">Circle Testnet</span>
+                        <span className="text-[12px] text-muted">{usdcLabel(venueId)}</span>
                       </span>
                     ),
                   },
@@ -489,7 +506,7 @@ function OpenLoanCard({
                       <span className="flex items-center gap-2">
                         <TokenLogo symbol="cUSDC" size={20} />
                         <span>cUSDC</span>
-                        <span className="text-[12px] text-muted">Circle Testnet</span>
+                        <span className="text-[12px] text-muted">{usdcLabel(venueId)}</span>
                       </span>
                     ),
                   },
@@ -834,7 +851,7 @@ function LoanDetailModal({
   const { wallets, unlockToken } = useSession();
   const [regBusy, setRegBusy] = useState(false);
   const [regMsg, setRegMsg] = useState<string | null>(null);
-  const debtTok = tokenFor(loan.debtAsset);
+  const debtTok = loanTokenFor(loan.debtAsset, loan);
   const debtView = usePrivateView(debtTok.contract);
   const needsDebtSetup = loan.status === "pending" && debtView.data && !debtView.data.registered;
   const setupDebtToken = async () => {
@@ -854,7 +871,7 @@ function LoanDetailModal({
       setRegBusy(false);
     }
   };
-  const venueLabel = loan.venue === "xoxno" ? "XOXNO Lending" : "Blend Testnet V2b";
+  const venueLabel = loan.venue === "xoxno" ? "XOXNO Lending" : loan.legacyBlend ? "Blend Testnet V2b" : "Blend Testnet v2.1";
   const isClosed = loan.status === "closed" || loan.status === "rejected";
   const openEv = loan.events.find((e) => e.kind === "open");
 
@@ -1050,7 +1067,7 @@ function TopUpModal({
 }) {
   const qc = useQueryClient();
   const { signer, wallets } = useSession();
-  const colToken = tokenFor(loan.collateralAsset);
+  const colToken = loanTokenFor(loan.collateralAsset, loan);
   const colWallet = wallets[colToken.contract];
   const colView = usePrivateView(colToken.contract);
   const spendable = colView.data?.spendable ?? 0n;
@@ -1157,7 +1174,7 @@ function TopUpModal({
 function RepayModal({ loan, subject, onClose }: { loan: BorrowLoan; subject: string; onClose: () => void }) {
   const qc = useQueryClient();
   const { signer, wallets } = useSession();
-  const debtToken = tokenFor(loan.debtAsset);
+  const debtToken = loanTokenFor(loan.debtAsset, loan);
   const debtWallet = wallets[debtToken.contract];
   const debtView = usePrivateView(debtToken.contract);
   const spendable = debtView.data?.spendable ?? 0n;
@@ -1231,12 +1248,14 @@ function RepayModal({ loan, subject, onClose }: { loan: BorrowLoan; subject: str
 
 /* ───────────── Shield Public Tokens Helper Modal ───────────── */
 
-function ShieldHelperModal({ asset, subject, onClose }: { asset: BorrowAsset; subject: string; onClose: () => void }) {
+function ShieldHelperModal({ asset, venue, subject, onClose }: { asset: BorrowAsset; venue: BorrowVenue; subject: string; onClose: () => void }) {
   const qc = useQueryClient();
   const { signer, wallets } = useSession();
-  const token = tokenFor(asset);
+  const token = tokenFor(asset, venue);
   const wallet = wallets[token.contract];
   const info = useAccountInfo(subject);
+  const blendUsdc = asset === "USDC" && venue === "blend";
+  const usdcName = blendUsdc ? "Blend Testnet USDC" : "Circle Testnet USDC";
 
   const [amountText, setAmountText] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -1256,13 +1275,31 @@ function ShieldHelperModal({ asset, subject, onClose }: { asset: BorrowAsset; su
   }, [info.data, asset, token.issuer]);
 
   const doTrustline = async () => {
-    if (!signer) return;
+    if (!signer || !token.issuer) return;
     setErr(null);
-    setBusy("Adding Circle Testnet USDC trustline…");
+    setBusy(`Adding ${usdcName} trustline…`);
     try {
-      await addCircleUsdcTrustline(signer);
+      if (blendUsdc) await addTrustline(signer, "USDC", token.issuer);
+      else await addCircleUsdcTrustline(signer);
       await qc.invalidateQueries({ queryKey: ["account", subject] });
-      setOk("Circle Testnet USDC trustline added. You can now claim test USDC from Circle's faucet.");
+      setOk(`${usdcName} trustline added. You can now get test USDC and shield it.`);
+    } catch (e) {
+      setErr(friendlyError(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const doBlendFaucet = async () => {
+    setErr(null);
+    setOk(null);
+    setBusy("Claiming Blend Testnet USDC…");
+    try {
+      const r = await fetch("/api/borrow/faucet", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address: subject }) });
+      const j = (await r.json()) as { error?: string };
+      if (!r.ok) throw new Error(j.error ?? "Couldn't claim Blend Testnet USDC");
+      setOk("Received 1,000 Blend Testnet USDC. Shield it below to use it privately.");
+      await qc.invalidateQueries({ queryKey: ["account", subject] });
     } catch (e) {
       setErr(friendlyError(e));
     } finally {
@@ -1293,22 +1330,33 @@ function ShieldHelperModal({ asset, subject, onClose }: { asset: BorrowAsset; su
     <Modal open onOpenChange={(o) => { if (!o) onClose(); }} title={`Shield ${asset} into ${token.symbol}`}>
       <div className="space-y-4">
         <p className="text-[13px] leading-5 text-muted">
-          {asset === "USDC"
-            ? "Blend V2b and XOXNO Lending accept official Circle Testnet USDC. Claim public USDC from Circle's faucet, then shield it into private cUSDC here."
-            : "Shield public Testnet XLM into private cXLM so you can supply collateral or repay XLM debt privately."}
+          {asset !== "USDC"
+            ? "Shield public Testnet XLM into private cXLM so you can supply collateral or repay XLM debt privately."
+            : blendUsdc
+              ? "Blend Testnet v2.1 uses Blend's own Testnet USDC. Add its trustline, claim 1,000 from Coffer's faucet, then shield it into private cUSDC here. XOXNO Lending uses Circle Testnet USDC instead."
+              : "XOXNO Lending uses official Circle Testnet USDC. Claim public USDC from Circle's faucet, then shield it into private cUSDC here. Blend v2.1 uses Blend Testnet USDC instead."}
         </p>
 
         {asset === "USDC" && !hasTrustline && (
           <div className="rounded-2xl bg-well p-4">
-            <div className="text-[13px] font-medium">Step 1: Add Circle Testnet USDC trustline</div>
-            <p className="mt-1 text-[12px] text-muted">Your Stellar account needs a trustline before receiving Circle Testnet USDC.</p>
+            <div className="text-[13px] font-medium">Step 1: Add {usdcName} trustline</div>
+            <p className="mt-1 text-[12px] text-muted">Your Stellar account needs a trustline before receiving {usdcName}.</p>
             <Button size="sm" variant="primary" className="mt-3" disabled={!!busy} onClick={() => void doTrustline()}>
-              {busy ?? "Add Circle USDC trustline"}
+              {busy ?? `Add ${blendUsdc ? "Blend" : "Circle"} USDC trustline`}
             </Button>
           </div>
         )}
 
-        {asset === "USDC" && hasTrustline && (
+        {asset === "USDC" && hasTrustline && blendUsdc && (
+          <div className="flex items-center justify-between rounded-2xl bg-well/70 px-4 py-3 text-[13px]">
+            <span>Need Blend Testnet USDC?</span>
+            <button type="button" disabled={!!busy} onClick={() => void doBlendFaucet()} className="inline-flex cursor-pointer items-center gap-1 font-medium underline decoration-ink/30 underline-offset-4">
+              Claim 1,000 USDC
+            </button>
+          </div>
+        )}
+
+        {asset === "USDC" && hasTrustline && !blendUsdc && (
           <div className="flex items-center justify-between rounded-2xl bg-well/70 px-4 py-3 text-[13px]">
             <span>Need public Testnet USDC?</span>
             <a

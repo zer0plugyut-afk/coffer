@@ -1,8 +1,8 @@
 /**
  * Coffer Borrow batcher (runs next to the web server via src/instrumentation.ts).
  * Watches SQLite loan_events for new open / topup / repay actions, verifies the user's private
- * confidential transfer to the batcher, settles pooled collateral / borrow / repay on Blend Testnet V2b
- * or XOXNO Lending Testnet, and shields borrowed / returned assets back to the user privately.
+ * confidential transfer to the batcher, settles pooled collateral / borrow / repay on Blend Testnet v2.1
+ * (Blend loans opened before the v2.1 switch stay on Blend Testnet V2b) or XOXNO Lending Testnet, and shields borrowed / returned assets back to the user privately.
  *
  * Env: COFFER_EARN_STELLAR_SECRET (or COFFER_EARN_SECRETS_FILE for local runs).
  */
@@ -22,7 +22,8 @@ const dep = JSON.parse(fs.readFileSync(new URL("../src/lib/deployment.json", imp
 const B = dep.borrow;
 if (!B) { console.log("[borrow] borrow deployment missing; worker off"); process.exit(0); }
 
-const BLEND_V2B = B.venues.blend.pool;
+const BLEND_POOL = B.venues.blend.pool;
+const LEGACY_BLEND = B.legacyBlend ?? null;
 const XOXNO_CTRL = B.venues.xoxno.controller;
 const PASS = Networks.TESTNET;
 const RPC = process.env.STELLAR_RPC_URL || "https://soroban-testnet.stellar.org";
@@ -46,6 +47,7 @@ db.exec(`
     open_tx TEXT NOT NULL UNIQUE, settle_tx TEXT, payout_tx TEXT,
     status TEXT NOT NULL, note TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS loan_events (
     id TEXT PRIMARY KEY, loan_id TEXT NOT NULL, kind TEXT NOT NULL, user TEXT NOT NULL,
     tx_hash TEXT NOT NULL UNIQUE, amount TEXT NOT NULL, seal TEXT,
@@ -60,18 +62,22 @@ const signer = keypairSigner(SECRET, PASS);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const now = () => Date.now();
 
-const ASSETS = {
-  XLM: { sac: B.xlmSac, conf: B.cXlm },
-  USDC: { sac: B.circleUsdcSac, conf: B.cCircleUsdc },
+// Blend v2.1 uses Blend's own Testnet USDC; XOXNO Lending (and pre-switch Blend V2b loans) use Circle Testnet USDC.
+const assetFor = (venue, asset) => {
+  if (asset === "XLM") return { key: "XLM", sac: B.xlmSac, conf: B.cXlm };
+  if (venue === "blend") return { key: "BLEND_USDC", sac: B.blendUsdcSac, conf: B.cBlendUsdc };
+  return { key: "CIRCLE_USDC", sac: B.circleUsdcSac, conf: B.cCircleUsdc };
 };
+const isLegacyBlendLoan = (loan) => loan.venue === "blend" && !!LEGACY_BLEND && Number(loan.created_at) < Number(LEGACY_BLEND.before);
 
 const provers = {};
 const prover = (name) => (provers[name] ??= new CircuitProver(loadCircuit(name)));
 
 const accts = {};
-async function acct(asset) {
+async function acct(info) {
+  const asset = info.key;
   if (accts[asset]) return accts[asset];
-  const token = ASSETS[asset].conf;
+  const token = info.conf;
   const client = new ChainClient({ rpcUrl: RPC, networkPassphrase: PASS, contracts: { token, verifier: dep.verifier, auditor: dep.auditor } });
   const root = kp.sign(Buffer.from(sep53Payload(skSigningMessage(token, ME))));
   const keys = deriveKeys(deriveSk(new Uint8Array(root), token, ME).sk, addressToField(token));
@@ -123,7 +129,7 @@ async function unwrap(A, amount) {
 
 async function wrapAndSend(A, to, amount) {
   const rec = await A.client.confidentialBalance(to);
-  if (!rec) throw new Error("Set up Circle cUSDC in Assets or Borrow to receive your encrypted loan");
+  if (!rec) throw new Error("Set up this loan's cUSDC in Assets or Borrow to receive your encrypted loan");
   await mergeIfNeeded(A);
   let sp = await A.engine.spendableForProof();
   if (sp.v < amount) {
@@ -183,7 +189,7 @@ async function sorobanCall(contractId, method, args = [], extraFee = 150_000) {
   return await waitTx(s.hash);
 }
 
-// Blend V2b request types: 2 = SupplyCollateral, 3 = WithdrawCollateral, 4 = Borrow, 5 = Repay
+// Blend request types: 2 = SupplyCollateral, 3 = WithdrawCollateral, 4 = Borrow, 5 = Repay
 function blendReq(requestType, assetSac, amount) {
   return xdr.ScVal.scvMap([
     new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("address"), val: new Address(assetSac).toScVal() }),
@@ -192,8 +198,8 @@ function blendReq(requestType, assetSac, amount) {
   ]);
 }
 
-async function blendSubmit(reqs) {
-  return sorobanCall(BLEND_V2B, "submit", [
+async function blendSubmit(pool, reqs) {
+  return sorobanCall(pool, "submit", [
     new Address(ME).toScVal(),
     new Address(ME).toScVal(),
     new Address(ME).toScVal(),
@@ -201,13 +207,87 @@ async function blendSubmit(reqs) {
   ]);
 }
 
+// XOXNO Lending controller: supply(caller, account_id, spoke_id, assets) -> account_id; borrow / repay / withdraw take
+// account_id and Vec<(HubAssetKey, i128)>. All Coffer XOXNO positions live in one pooled account owned by the batcher.
+const XOXNO = B.venues.xoxno;
+const hubKey = (sac) =>
+  xdr.ScVal.scvMap([
+    new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("asset"), val: new Address(sac).toScVal() }),
+    new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("hub_id"), val: nativeToScVal(XOXNO.hubId, { type: "u32" }) }),
+  ]);
+const hubAmount = (sac, amount) => xdr.ScVal.scvVec([xdr.ScVal.scvVec([hubKey(sac), nativeToScVal(amount, { type: "i128" })])]);
+
+async function xoxnoRead(method, args) {
+  const a = await server.getAccount(ME);
+  const tx = new TransactionBuilder(a, { fee: BASE_FEE, networkPassphrase: PASS }).addOperation(new Contract(XOXNO_CTRL).call(method, ...args)).setTimeout(30).build();
+  const sim = await server.simulateTransaction(tx);
+  if (!rpc.Api.isSimulationSuccess(sim) || !sim.result) throw new Error(`read ${method} failed`);
+  return scValToNative(sim.result.retval);
+}
+
+async function xoxnoAccountId() {
+  const row = db.prepare("SELECT v FROM meta WHERE k = 'borrow_xoxno_account'").get();
+  if (!row) return 0n;
+  const id = BigInt(row.v);
+  try {
+    await xoxnoRead("get_account_attributes", [nativeToScVal(id, { type: "u64" })]);
+    return id;
+  } catch {
+    return 0n;
+  }
+}
+
+async function xoxnoSupply(sac, amount) {
+  const id = await xoxnoAccountId();
+  const res = await sorobanCall(XOXNO_CTRL, "supply", [
+    new Address(ME).toScVal(),
+    nativeToScVal(id, { type: "u64" }),
+    nativeToScVal(XOXNO.spokeId, { type: "u32" }),
+    hubAmount(sac, amount),
+  ]);
+  const newId = BigInt(res.val ?? id);
+  if (newId !== id) db.prepare("INSERT INTO meta (k, v) VALUES ('borrow_xoxno_account', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").run(newId.toString());
+  return res;
+}
+
+async function xoxnoCall(method, sac, amount) {
+  const id = await xoxnoAccountId();
+  if (id === 0n) throw new Error("XOXNO position account is not set up yet");
+  const args = [new Address(ME).toScVal(), nativeToScVal(id, { type: "u64" }), hubAmount(sac, amount)];
+  if (method !== "repay") args.push(xdr.ScVal.scvVoid());
+  return sorobanCall(XOXNO_CTRL, method, args);
+}
+
+/** Settle one loan action on the loan's venue. action: open | topup | repay. */
+async function settleOnVenue(loan, action, colSac, debtSac, amount, debtAmt, full) {
+  if (loan.venue === "xoxno") {
+    if (action === "open") {
+      await xoxnoSupply(colSac, amount);
+      return xoxnoCall("borrow", debtSac, debtAmt);
+    }
+    if (action === "topup") return xoxnoSupply(colSac, amount);
+    const res = await xoxnoCall("repay", debtSac, amount);
+    if (full) await xoxnoCall("withdraw", colSac, BigInt(loan.collateral_amount));
+    return res;
+  }
+  const pool = isLegacyBlendLoan(loan) ? LEGACY_BLEND.pool : BLEND_POOL;
+  if (action === "open") return blendSubmit(pool, [blendReq(2, colSac, amount), blendReq(4, debtSac, debtAmt)]);
+  if (action === "topup") return blendSubmit(pool, [blendReq(2, colSac, amount)]);
+  const reqs = [blendReq(5, debtSac, amount)];
+  if (full && BigInt(loan.collateral_amount) > 0n) reqs.push(blendReq(3, colSac, BigInt(loan.collateral_amount)));
+  return blendSubmit(pool, reqs);
+}
+
 async function processEvent(ev) {
   const loan = db.prepare("SELECT * FROM loans WHERE id = ?").get(ev.loan_id);
   if (!loan) return;
-  const colA = await acct(loan.collateral_asset);
-  const debtA = await acct(loan.debt_asset);
-  const colSac = ASSETS[loan.collateral_asset].sac;
-  const debtSac = ASSETS[loan.debt_asset].sac;
+  const tokenVenue = isLegacyBlendLoan(loan) ? "legacy" : loan.venue;
+  const colInfo = assetFor(tokenVenue, loan.collateral_asset);
+  const debtInfo = assetFor(tokenVenue, loan.debt_asset);
+  const colA = await acct(colInfo);
+  const debtA = await acct(debtInfo);
+  const colSac = colInfo.sac;
+  const debtSac = debtInfo.sac;
 
   try {
     const incomingAsset = ev.kind === "repay" ? debtA : colA;
@@ -227,7 +307,7 @@ async function processEvent(ev) {
       let settleTx = loan.settle_tx;
       if (!settleTx) {
         await unwrap(colA, colAmt);
-        const res = await blendSubmit([blendReq(2, colSac, colAmt), blendReq(4, debtSac, debtAmt)]);
+        const res = await settleOnVenue(loan, "open", colSac, debtSac, colAmt, debtAmt, false);
         settleTx = res.hash;
         db.prepare("UPDATE loans SET settle_tx = ?, note = ?, updated_at = ? WHERE id = ?").run(
           settleTx, "Settled on venue — delivering encrypted loan", now(), loan.id,
@@ -236,13 +316,13 @@ async function processEvent(ev) {
       const payout = await wrapAndSend(debtA, loan.user, debtAmt);
       const payoutSeal = JSON.stringify(seal(payout.pvk, debtAmt));
       db.prepare("UPDATE loans SET status = 'active', settle_tx = ?, payout_tx = ?, payout_seal = ?, note = ?, updated_at = ? WHERE id = ?").run(
-        settleTx, payout.hash, payoutSeal, "Active on " + (loan.venue === "blend" ? "Blend V2b" : "XOXNO Lending"), now(), loan.id,
+        settleTx, payout.hash, payoutSeal, "Active on " + (loan.venue === "blend" ? (isLegacyBlendLoan(loan) ? "Blend V2b" : "Blend v2.1") : "XOXNO Lending"), now(), loan.id,
       );
       db.prepare("UPDATE loan_events SET status = 'settled', settle_tx = ?, note = NULL, updated_at = ? WHERE id = ?").run(settleTx, now(), ev.id);
       log("opened loan", loan.id, "settle=", settleTx, "payout=", payout.hash);
     } else if (ev.kind === "topup") {
       await unwrap(colA, verified);
-      const res = await blendSubmit([blendReq(2, colSac, verified)]);
+      const res = await settleOnVenue(loan, "topup", colSac, debtSac, verified, 0n, false);
       const settleTx = res.hash;
       db.prepare("UPDATE loan_events SET status = 'settled', settle_tx = ?, note = NULL, updated_at = ? WHERE id = ?").run(settleTx, now(), ev.id);
       log("topped up loan", loan.id, "add=", verified.toString(), "settle=", settleTx);
@@ -250,9 +330,7 @@ async function processEvent(ev) {
       await unwrap(debtA, verified);
       const isFull = BigInt(loan.debt_amount) === 0n;
       const colAmt = BigInt(loan.collateral_amount);
-      const reqs = [blendReq(5, debtSac, verified)];
-      if (isFull && colAmt > 0n) reqs.push(blendReq(3, colSac, colAmt));
-      const res = await blendSubmit(reqs);
+      const res = await settleOnVenue(loan, "repay", colSac, debtSac, verified, 0n, isFull && colAmt > 0n);
       const settleTx = res.hash;
       if (isFull && colAmt > 0n) {
         const ret = await wrapAndSend(colA, loan.user, colAmt);
@@ -274,7 +352,7 @@ async function processEvent(ev) {
   }
 }
 
-log("started for batcher", ME, "Blend V2b=", BLEND_V2B, "XOXNO=", XOXNO_CTRL);
+log("started for batcher", ME, "Blend v2.1=", BLEND_POOL, "legacy Blend V2b=", LEGACY_BLEND?.pool ?? "none", "XOXNO=", XOXNO_CTRL);
 while (true) {
   try {
     const pending = db.prepare("SELECT * FROM loan_events WHERE status IN ('submitted', 'batched') ORDER BY created_at ASC LIMIT 5").all();

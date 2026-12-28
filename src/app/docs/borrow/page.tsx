@@ -4,7 +4,7 @@ import { BORROW } from "@/lib/config";
 
 export const metadata = {
   title: "Private Borrow · Coffer (Wallet) Docs",
-  description: "Supply encrypted cUSDC or cXLM collateral and borrow privately on Blend Testnet V2b and XOXNO Lending on Stellar Testnet.",
+  description: "Supply encrypted cUSDC or cXLM collateral and borrow privately on Blend Testnet v2.1 and XOXNO Lending on Stellar Testnet.",
 };
 
 export default function Page() {
@@ -12,7 +12,7 @@ export default function Page() {
     <DocPage slug="borrow">
       <p>
         <B>Borrow</B> lets you post encrypted collateral (<B>cUSDC</B> or <B>cXLM</B>) and borrow privately on Stellar Testnet across{" "}
-        <A href={BORROW.venues.blend.url}>Blend</A> (Testnet V2b) and{" "}
+        <A href={BORROW.venues.blend.url}>Blend</A> (Testnet v2.1) and{" "}
         <A href={BORROW.venues.xoxno.url}>XOXNO Lending</A> (Testnet Spoke 2). Coffer pools collateral and loans through a shared vault so the public Stellar ledger never links your wallet to your personal LTV or liquidation price.
       </p>
 
@@ -20,8 +20,8 @@ export default function Page() {
       <Table
         head={["Step", "What you do"]}
         rows={[
-          ["1. Shield collateral", "Get public Testnet XLM from Friendbot or official Circle Testnet USDC from faucet.circle.com, then shield it into private cXLM or cUSDC."],
-          ["2. Pick a lending venue", "Choose Blend Testnet V2b or XOXNO Lending. Each card shows live Stellar TVL from DefiLlama, live Testnet borrow APRs, and max LTV."],
+          ["1. Shield collateral", "Get public Testnet XLM from Friendbot, Blend Testnet USDC from the Blend USDC faucet in Borrow (Blend v2.1), or Circle Testnet USDC from faucet.circle.com (XOXNO Lending), then shield it into private cXLM or cUSDC."],
+          ["2. Pick a lending venue", "Choose Blend Testnet v2.1 or XOXNO Lending. Each card shows live Stellar TVL from DefiLlama, live Testnet borrow APRs, and max LTV."],
           ["3. Review safety & borrow", "Enter your collateral and borrow amounts (or pick a 25%, 50%, or 70% target). Check your live LTV, health factor, and exact liquidation price before signing."],
         ]}
       />
@@ -47,12 +47,14 @@ export default function Page() {
       <Table
         head={["Contract", "Address"]}
         rows={[
-          ["Blend Testnet V2b Pool", <AddrCopy key="bp" value={BORROW.venues.blend.pool} />],
-          ["Blend V2b Oracle", <AddrCopy key="bo" value={BORROW.venues.blend.oracle} />],
+          ["Blend Testnet v2.1 Pool", <AddrCopy key="bp" value={BORROW.venues.blend.pool} />],
+          ["Blend v2.1 Oracle", <AddrCopy key="bo" value={BORROW.venues.blend.oracle} />],
           ["XOXNO Lending Controller", <AddrCopy key="xc" value={BORROW.venues.xoxno.controller} />],
           ["XOXNO Lending Pool", <AddrCopy key="xp" value={BORROW.venues.xoxno.pool} />],
-          ["Circle Testnet USDC SAC", <AddrCopy key="cu" value={BORROW.circleUsdcSac} />],
-          ["Circle Testnet cUSDC Wrapper", <AddrCopy key="ccu" value={BORROW.cCircleUsdc} />],
+                    ["Circle Testnet USDC SAC (XOXNO Lending)", <AddrCopy key="cu2" value={BORROW.circleUsdcSac} />],
+          ["Circle Testnet cUSDC Wrapper (XOXNO Lending)", <AddrCopy key="ccu" value={BORROW.cCircleUsdc} />],
+          ["Blend Testnet USDC SAC (Blend v2.1)", <AddrCopy key="bu" value={BORROW.blendUsdcSac} />],
+          ["Blend Testnet cUSDC Wrapper (Blend v2.1)", <AddrCopy key="bcu" value={BORROW.cBlendUsdc} />],
         ]}
       />
     </DocPage>

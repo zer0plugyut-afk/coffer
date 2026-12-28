@@ -160,7 +160,12 @@ async function fetchLiveVenues(): Promise<Record<EarnVenue, EarnVenueStats>> {
       protocolTvlUsd: blendLlama.tvlUsd,
       testnetTvlXlm: blendOnChain.totalSupplyXlm,
       testnetTvlUsd: blendOnChain.totalSupplyXlm !== null && xlmPriceUsd !== null ? blendOnChain.totalSupplyXlm * xlmPriceUsd : null,
-      sharePriceXlm: blendOnChain.sharePriceXlm,
+      sharePriceXlm: (() => {
+        const scale = (EARN.venues.blend as { shareScale?: { unitRate: string; poolRateAtMigration: string } }).shareScale;
+        if (!scale || blendOnChain.sharePriceXlm === null) return blendOnChain.sharePriceXlm;
+        // cBLEND stays priced in the pre-migration Blend V2 bToken unit, grown by v2.1's b_rate since the move.
+        return (Number(scale.unitRate) / 1e12) * ((blendOnChain.sharePriceXlm * 1e12) / Number(scale.poolRateAtMigration));
+      })(),
       supplyApr: blendOnChain.supplyApr,
       utilization: blendOnChain.utilization,
       xlmPriceUsd,

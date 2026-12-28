@@ -85,7 +85,7 @@ export function EarnView({ subject }: { subject: string }) {
           const v = id === "blend" ? blend : defindex;
           const active = venueId === id;
           const label = id === "blend" ? "Blend" : "DeFindex";
-          const sub = id === "blend" ? "Testnet V2 Lending Pool" : "XLM Yield Vault";
+          const sub = id === "blend" ? "Testnet v2.1 Lending Pool" : "XLM Yield Vault";
           const logo = id === "blend" ? "/brand/blend.webp" : "/brand/defindex.webp";
           return (
             <div
@@ -179,7 +179,7 @@ export function EarnView({ subject }: { subject: string }) {
         <LiveSteps
           steps={[
             { label: "Shield XLM into private cXLM", state: "done", detail: "Use test XLM from Friendbot and shield it into private cXLM. Your private balance stays hidden on Stellar." },
-            { label: "Choose Blend or DeFindex", state: "done", detail: "Send private cXLM to Earn for either the Blend Testnet V2 lending pool or the DeFindex XLM yield vault. Nobody can see your amount." },
+            { label: "Choose Blend or DeFindex", state: "done", detail: "Send private cXLM to Earn for either the Blend Testnet v2.1 lending pool or the DeFindex XLM yield vault. Nobody can see your amount." },
             { label: "Batched & supplied natively on Stellar", state: "done", detail: "Earn groups deposits into a batch, unwraps only the batch total, and supplies it directly into the Blend pool or DeFindex vault on Stellar Testnet." },
             { label: "Receive private cEARN shares", state: "done", detail: "Earn sends you private cBLEND (Blend) or cDFX (DeFindex) shares representing your part of the position. Your share balance stays encrypted." },
             { label: "Withdraw any time", state: "done", detail: "Send your cBLEND or cDFX shares back for the venue you used. Earn withdraws XLM directly from Blend or DeFindex, wraps it into cXLM, and sends it back privately." },
@@ -659,7 +659,7 @@ function TxA({ tx }: { tx: string }) {
 
 function RequestDetail({ r }: { r: EarnRequest }) {
   const { wallets } = useSession();
-  const venueLabel = r.venue === "defindex" ? "DeFindex XLM Vault" : "Blend Testnet V2 Pool";
+  const venueLabel = r.venue === "defindex" ? "DeFindex XLM Vault" : "Blend Testnet v2.1 Pool";
   const rShare = shareTokenFor(r.venue);
   const inAmt = openAmount(wallets[r.kind === "deposit" ? XLM_T.contract : rShare.contract], r.seal);
   const outAmt = openAmount(wallets[r.kind === "deposit" ? rShare.contract : XLM_T.contract], r.payoutSeal);

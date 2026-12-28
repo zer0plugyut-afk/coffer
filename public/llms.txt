@@ -2,7 +2,7 @@
 
 > Coffer (Wallet): a confidential wallet on Stellar Testnet. Personal wallet, M-of-N Safe with co-signers, private RFQ swaps with an auto-quoting maker, native Stellar Earn on Blend and DeFindex, and auditor view with selective disclosure. Amounts stay encrypted.
 
-Coffer (Wallet) is a confidential wallet for Stellar Testnet. It has five parts: a confidential personal wallet; a confidential M-of-N Safe with co-signers; private RFQ swaps with an auto-quoting market maker; native Stellar Earn, where private cXLM deposits are batched directly into Blend Testnet V2 and DeFindex XLM Vault on Stellar Testnet; and an auditor view with selective disclosure. Balances, payment amounts, swap amounts and Earn positions stay encrypted; the Stellar network checks every private action with a zero-knowledge proof made in the browser. Stellar Testnet only; all tokens are test tokens with no value.
+Coffer (Wallet) is a confidential wallet for Stellar Testnet. It has five parts: a confidential personal wallet; a confidential M-of-N Safe with co-signers; private RFQ swaps with an auto-quoting market maker; native Stellar Earn, where private cXLM deposits are batched directly into Blend Testnet v2.1 and DeFindex XLM Vault on Stellar Testnet; and an auditor view with selective disclosure. Balances, payment amounts, swap amounts and Earn positions stay encrypted; the Stellar network checks every private action with a zero-knowledge proof made in the browser. Stellar Testnet only; all tokens are test tokens with no value.
 
 Tokens: cXLM, cUSDC, cUSDT, cEURC, cWBTC, cBLEND, cDFX.
 
@@ -23,8 +23,9 @@ Tokens: cXLM, cUSDC, cUSDT, cEURC, cWBTC, cBLEND, cDFX.
 - [Live app](https://coffer.up.railway.app/app)
 
 ## Borrow Contracts (Stellar Testnet)
-- Blend Testnet V2b Pool: CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW
+- Blend Testnet v2.1 Pool (Earn and Borrow): CB3447A446DY3USGWPIDXTNQHF5EX24XDQA2EN6TAZP62JTPBTNOA52Q
+- Blend Testnet USDC SAC (Blend Borrow): CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU
 - XOXNO Lending Controller: CCXRWJ6SIU2WPFEGLFGJVITPL57QAYIMIO6OAM2NBGNDQSSCK2FFV3F3
 - XOXNO Lending Pool: CBSGF6QOQAMPFBEVSYPEQHSZRIHJ6RCGUPCRDMUX36DEKRWFAO2PZB5A
-- Circle Testnet USDC SAC: CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA
+- Circle Testnet USDC SAC (XOXNO Lending): CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA
 - Circle Testnet cUSDC Wrapper: CCVDSKSVD7Q6K4HSOHXJPSDKNR6G4X2II7ZLVKATEIKL7JVHBM4LGQK3
