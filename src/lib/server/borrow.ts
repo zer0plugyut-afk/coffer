@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import { Account, Address, BASE_FEE, Contract, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
 import { BORROW, NETWORK, accountUrl, isG, isLegacyBlendLoan } from "@/lib/config";
 import {
-  computeLoanMetrics, isBorrowAsset, isBorrowVenue, safeMaxLtvFor, verifyBorrowMessage,
+  computeLoanMetrics, xoxnoMinimumError, isBorrowAsset, isBorrowVenue, safeMaxLtvFor, verifyBorrowMessage,
   type BorrowAsset, type BorrowHistoryPoint, type BorrowLoan, type BorrowReserveMetrics, type BorrowResponse, type BorrowVenue, type BorrowVenueStats, type LoanEvent, type LoanStatus,
 } from "@/lib/borrow-core";
 import type { Sealed } from "@/lib/swap-core";
@@ -398,6 +398,8 @@ export async function openLoan(input: OpenLoanInput): Promise<BorrowLoan> {
   const colStroops = BigInt(input.collateralAmount || "0");
   const debtStroops = BigInt(input.debtAmount || "0");
   if (colStroops <= 0n || debtStroops <= 0n) throw new BorrowError("Collateral and borrow amounts must be greater than zero.");
+  const minimumError = xoxnoMinimumError(input.venue, input.collateralAsset, colStroops);
+  if (minimumError && !db().prepare("SELECT id FROM loans WHERE open_tx = ?").get(input.txHash)) throw new BorrowError(minimumError);
 
   const market = await getBorrowMarkets();
   const venueStats = market.venues[input.venue];

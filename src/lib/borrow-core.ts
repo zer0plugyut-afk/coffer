@@ -9,6 +9,16 @@ import type { Sealed } from "./swap-core";
 export type BorrowVenue = "blend" | "xoxno";
 export type BorrowAsset = "XLM" | "USDC";
 export type LoanStatus = "pending" | "active" | "repaying" | "closed" | "rejected";
+// XOXNO requires at least $5 of LTV-weighted collateral. Its oracle values XLM far below Coffer's display price,
+// so use conservative fixed minimums (75 XLM settled successfully; 20 and 60 XLM did not).
+export const XOXNO_MIN_COLLATERAL: Record<BorrowAsset, number> = { XLM: 75, USDC: 6 };
+export function xoxnoMinimumError(venue: string, collateralAsset: BorrowAsset, collateralStroops: bigint): string | null {
+  if (venue !== "xoxno") return null;
+  const min = XOXNO_MIN_COLLATERAL[collateralAsset];
+  if (collateralStroops >= BigInt(min) * 10_000_000n) return null;
+  return `XOXNO Lending requires at least ${min} ${collateralAsset} as collateral ($5 after adjusting for XOXNO's price and LTV).`;
+}
+
 export type LoanEventKind = "open" | "topup" | "repay";
 
 export type LoanEvent = {

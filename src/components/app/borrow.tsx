@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BORROW_BLEND_USDC_TOKEN, BORROW_USDC_TOKEN, BORROW_XLM_TOKEN, borrowUsdcToken, fmtAmount, parseAmount, short, txUrl } from "@/lib/config";
 import { addTrustline } from "@/lib/client/earn";
 import {
-  computeLoanMetrics, safeMaxLtvFor,
+  computeLoanMetrics, safeMaxLtvFor, XOXNO_MIN_COLLATERAL,
   type BorrowAsset, type BorrowHistoryPoint, type BorrowLoan, type BorrowVenue, type BorrowVenueStats,
 } from "@/lib/borrow-core";
 import {
@@ -358,7 +358,11 @@ function OpenLoanCard({
     setPreset(fractionOfSafe);
   };
 
+  const xoxnoMin = venueId === "xoxno" ? XOXNO_MIN_COLLATERAL[collateralAsset] : null;
+  const belowXoxnoMin = xoxnoMin !== null && colStroops < BigInt(xoxnoMin) * 10_000_000n;
+
   const canSubmit =
+    !belowXoxnoMin &&
     !!signer &&
     !!colWallet &&
     !!debtWallet &&
@@ -538,6 +542,11 @@ function OpenLoanCard({
               </span>
             }
           />
+          {xoxnoMin !== null && (
+            <p className={`-mt-2 text-[13px] ${colStroops > 0n && belowXoxnoMin ? "text-ink" : "text-muted"}`}>
+              Minimum collateral on XOXNO Lending: {xoxnoMin} c{collateralAsset}.
+            </p>
+          )}
 
           <AmountWell
             label={`Borrow (${debtToken.symbol})`}
@@ -1298,7 +1307,7 @@ function ShieldHelperModal({ asset, venue, subject, onClose }: { asset: BorrowAs
       const r = await fetch("/api/borrow/faucet", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address: subject }) });
       const j = (await r.json()) as { error?: string };
       if (!r.ok) throw new Error(j.error ?? "Couldn't claim Blend Testnet USDC");
-      setOk("Received 1,000 Blend Testnet USDC. Shield it below to use it privately.");
+      setOk("Received 25 Blend Testnet USDC. Shield it below to use it privately.");
       await qc.invalidateQueries({ queryKey: ["account", subject] });
     } catch (e) {
       setErr(friendlyError(e));
@@ -1333,7 +1342,7 @@ function ShieldHelperModal({ asset, venue, subject, onClose }: { asset: BorrowAs
           {asset !== "USDC"
             ? "Shield public Testnet XLM into private cXLM so you can supply collateral or repay XLM debt privately."
             : blendUsdc
-              ? "Blend Testnet v2.1 uses Blend's own Testnet USDC. Add its trustline, claim 1,000 from Coffer's faucet, then shield it into private cUSDC here. XOXNO Lending uses Circle Testnet USDC instead."
+              ? "Blend Testnet v2.1 uses Blend's own Testnet USDC. Add its trustline, claim 25 (once every 24 hours) from Coffer's faucet, then shield it into private cUSDC here. XOXNO Lending uses Circle Testnet USDC instead."
               : "XOXNO Lending uses official Circle Testnet USDC. Claim public USDC from Circle's faucet, then shield it into private cUSDC here. Blend v2.1 uses Blend Testnet USDC instead."}
         </p>
 
@@ -1351,7 +1360,7 @@ function ShieldHelperModal({ asset, venue, subject, onClose }: { asset: BorrowAs
           <div className="flex items-center justify-between rounded-2xl bg-well/70 px-4 py-3 text-[13px]">
             <span>Need Blend Testnet USDC?</span>
             <button type="button" disabled={!!busy} onClick={() => void doBlendFaucet()} className="inline-flex cursor-pointer items-center gap-1 font-medium underline decoration-ink/30 underline-offset-4">
-              Claim 1,000 USDC
+              Claim 25 USDC
             </button>
           </div>
         )}

@@ -2,7 +2,7 @@
 
 import { BORROW } from "@/lib/config";
 import {
-  borrowMessage, borrowMessagePayload,
+  borrowMessage, borrowMessagePayload, xoxnoMinimumError,
   type BorrowAsset, type BorrowLoan, type BorrowResponse, type BorrowVenue,
 } from "@/lib/borrow-core";
 import { sealAmount } from "@/lib/swap-core";
@@ -33,6 +33,8 @@ export async function openBorrowLoan(args: {
   onPhase?: (p: string) => void;
 }): Promise<BorrowLoan> {
   const { signer, collateralWallet, debtWallet, venue, collateralAsset, debtAsset, collateralAmount, debtAmount, onPhase } = args;
+  const minimumError = xoxnoMinimumError(venue, collateralAsset, collateralAmount);
+  if (minimumError) throw new Error(minimumError);
   onPhase?.("Sending encrypted collateral…");
   const txHash = await collateralWallet.sendPrivately(BORROW.batcher, collateralAmount);
   onPhase?.("Signing your borrow request…");
