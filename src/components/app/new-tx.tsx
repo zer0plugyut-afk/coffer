@@ -3,7 +3,7 @@ import { addTrustline } from "@/lib/client/earn";
 
 import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useRef, useState } from "react";
-import { BORROW_USDC_TOKENS, isBorrowUsdc, DEFAULT_TOKENS, fmtAmount, isC, isG, parseAmount, tokenByContract, type TokenInfo } from "@/lib/config";
+import { BORROW_USDC_TOKENS, isBorrowUsdc, publicBalanceFor, DEFAULT_TOKENS, fmtAmount, isC, isG, parseAmount, tokenByContract, type TokenInfo } from "@/lib/config";
 import { TokenLogo, TokenPicker } from "./token-ui";
 import { friendlyError, sendPublicXlm, type Phase } from "@/lib/client/engine";
 import type { CofferWallet } from "@/lib/client/engine";
@@ -166,10 +166,12 @@ function stepsFor(proof: boolean, phase: Run["phase"], failed: boolean, hash?: s
 /** Gates every flow: connected → funded → (private) unlocked → set up. */
 type TokenPick = { token: string; setToken: (t: string) => void };
 
-function TokenField({ token, setToken, side = "confidential", tokens }: TokenPick & { side?: "confidential" | "public"; tokens?: TokenInfo[] }) {
+type PublicBalances = { code: string; issuer: string | null; amount: string }[];
+
+function TokenField({ token, setToken, side = "confidential", tokens, balances }: TokenPick & { side?: "confidential" | "public"; tokens?: TokenInfo[]; balances?: PublicBalances }) {
   return (
     <Field label="Token">
-      <TokenPicker value={token} onChange={setToken} side={side} tokens={tokens} />
+      <TokenPicker value={token} onChange={setToken} side={side} tokens={tokens} balances={balances} />
     </Field>
   );
 }
@@ -192,14 +194,14 @@ function WalletFlow({ kind, close, token, setToken }: { kind: TxKind; close: () 
   if (!signer) return <Gate text="Connect a wallet to continue." action={<ConnectButton />} />;
   if (acct.isLoading) return <p className="text-[14px] text-muted">Checking your account…</p>;
   if (acct.data && !acct.data.funded) return <Gate text="This account has no test XLM yet. Add some first." action={<FundButton />} />;
-  const picker = <div className="mb-4"><TokenField token={token} setToken={setToken} side={pick} tokens={WALLET_TX_TOKENS} /></div>;
+  const picker = <div className="mb-4"><TokenField token={token} setToken={setToken} side={pick} tokens={WALLET_TX_TOKENS} balances={kind === "shield" ? acct.data?.balances : undefined} /></div>;
   if (kind === "shield") {
     const reg = acct.data?.confidential.find((c) => c.token === token)?.registered;
     if (reg === undefined) return <div>{picker}<p className="text-[14px] text-muted">Checking your private {t.symbol} balance…</p></div>;
     // Not set up on chain yet: one setup screen, even if the private key isn't opened in this browser.
     if (!reg) return <div>{picker}<ShieldSetup token={token} /></div>;
     // Shielding is a public deposit, so an already set-up balance can be shielded without unlocking.
-    return <>{picker}<ShieldFlow close={close} token={token} /></>;
+    return <>{picker}<ShieldFlow key={token} close={close} token={token} /></>;
   }
   if (priv && !wallet)
     return (
@@ -419,9 +421,7 @@ function ShieldFlow({ close, token }: { close: () => void; token: string }) {
   const { run, go, busy } = useRun();
   const amount = parseAmount(amt);
   const circle = isBorrowUsdc(t.contract);
-  const held = circle
-    ? acct.data?.balances.find((b) => b.code === "USDC" && b.issuer === t.issuer)
-    : acct.data?.balances.find((b) => b.code === u);
+  const held = publicBalanceFor(acct.data?.balances, t);
   const pub = BigInt(held?.amount ?? "0");
   const refresh = useRefreshAll();
   const [trustBusy, setTrustBusy] = useState(false);
@@ -455,7 +455,7 @@ function ShieldFlow({ close, token }: { close: () => void; token: string }) {
   }
   return (
     <fieldset disabled={busy} className="space-y-4">
-      <AmountWell label="Amount to shield" value={amt} onChange={setAmt} suffix={<span className="text-[14px] text-ink/60">{u}</span>} hint={`Public ${u} available: ${fmtAmount(room)}`} max={() => setAmt(fmtAmount(room, 7, 7).replace(/,/g, ""))} />
+      <AmountWell label="Amount to shield" value={amt} onChange={setAmt} suffix={<span className="text-[14px] text-ink/60">{u}</span>} hint={`Public ${u === "USDC" ? (circle ? t.name : "Coffer faucet USDC") : u} available: ${fmtAmount(room)}`} max={() => setAmt(fmtAmount(room, 7, 7).replace(/,/g, ""))} />
       <p className="text-[13px] leading-5 text-muted">The amount you shield is visible on chain. After that, your balance and payments stay private.</p>
       {amount && amount > room && <StatusNote tone="warn">That's more than you can shield right now.</StatusNote>}
       <Progress run={run} proof={false} />
@@ -523,7 +523,7 @@ function PublicSendFlow({ close, token }: { close: () => void; token: string }) 
   const toInfo = useAccountInfo(isG(to) ? to : null);
   const { run, go, busy } = useRun();
   const amount = parseAmount(amt);
-  const pub = BigInt(acct.data?.balances.find((b) => b.code === u)?.amount ?? "0");
+  const pub = BigInt(publicBalanceFor(acct.data?.balances, t)?.amount ?? "0");
   const room = xlm ? (pub > 20_000_000n ? pub - 20_000_000n : 0n) : pub;
   const newAcct = xlm && toInfo.data && !toInfo.data.funded;
   const err = amount && amount > room ? "That's more than you can send." : newAcct && amount && amount < 10_000_000n ? "A new account needs at least 1 XLM to open." : to === signer?.publicKey ? "That's your own account." : null;
@@ -645,9 +645,10 @@ function SafeFlow({ kind, close, address, token, setToken }: { kind: TxKind; clo
   const { signer } = useSession();
   const safe = useSafe(address);
   const acct = useAccountInfo(signer?.publicKey);
+  const safeAcct = useAccountInfo(kind === "shield" ? address : null);
   const pv = useSafePrivateView(safe.session, token);
   const proposals = useProposals(address);
-  const picker = <div className="mb-4"><TokenField token={token} setToken={setToken} side={kind === "public-send" || kind === "shield" ? "public" : "confidential"} /></div>;
+  const picker = <div className="mb-4"><TokenField token={token} setToken={setToken} side={kind === "public-send" || kind === "shield" ? "public" : "confidential"} balances={kind === "shield" ? safeAcct.data?.balances : undefined} /></div>;
   if (kind === "fund") return <SafeFundFlow address={address} token={token} setToken={setToken} />;
   if (!signer) return <Gate text="Connect a co-signer's wallet to propose a transaction." action={<ConnectButton />} />;
   if (safe.isLoading) return <p className="text-[14px] text-muted">Reading the Safe…</p>;
@@ -678,7 +679,7 @@ function SafePropose({ kind, session, close, threshold, token }: { kind: Exclude
   const toInfo = useAccountInfo(kind === "send" && (isG(to) || /^C[A-Z2-7]{55}$/.test(to)) ? to : null);
   const amount = parseAmount(amt);
   const spend = pv.data?.spendable ?? 0n;
-  const pubXlm = BigInt(pub.data?.balances.find((b) => b.code === t.underlyingSymbol)?.amount ?? "0");
+  const pubXlm = BigInt(publicBalanceFor(pub.data?.balances, t)?.amount ?? "0");
   const max = kind === "send" || kind === "unshield" ? spend : kind === "shield" || kind === "public-send" ? pubXlm : 0n;
   const unit = kind === "send" || kind === "unshield" ? t.symbol : t.underlyingSymbol;
   const needsTo = kind === "send" || kind === "public-send";

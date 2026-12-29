@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useQuery } from "@tanstack/react-query";
-import { BORROW_USDC_TOKENS, isBorrowUsdc, DEFAULT_TOKENS, tokenByContract, type TokenInfo } from "@/lib/config";
+import { BORROW_USDC_TOKENS, publicBalanceFor, DEFAULT_TOKENS, tokenByContract, type TokenInfo } from "@/lib/config";
 import { useAccountInfo, useSession } from "@/lib/client/session";
 import { Icon, type IconName } from "../kite/icons";
 import { Card } from "../kite/ui";
@@ -130,8 +130,7 @@ export function PortfolioCard({ ws, subject, priv }: { ws: Workspace; subject: s
   const prices = usePrices().data?.prices;
   const allTokens = ws.kind === "wallet" ? [...DEFAULT_TOKENS, ...BORROW_USDC_TOKENS] : DEFAULT_TOKENS;
   const publicParts = acct.data ? allTokens.map((t) => {
-    const isCircle = isBorrowUsdc(t.contract);
-    const b = isCircle ? acct.data!.balances.find((x) => x.code === "USDC" && x.issuer === t.issuer) : acct.data!.balances.find((x) => x.code === t.underlyingSymbol && !x.issuer);
+    const b = publicBalanceFor(acct.data!.balances, t);
     return { token: t, units: BigInt(b?.amount ?? "0") };
   }) : null;
   const views = priv.views;

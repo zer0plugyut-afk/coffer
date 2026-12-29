@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AUDITOR_ID, BORROW_USDC_TOKEN, BORROW_BLEND_USDC_TOKEN, BORROW_USDC_TOKENS, isBorrowUsdc, CONTRACTS, DEFAULT_TOKENS, OPERATOR, fmtAmount, isG, short, tokenByContract, type TokenInfo } from "@/lib/config";
+import { publicBalanceFor, AUDITOR_ID, BORROW_USDC_TOKEN, BORROW_BLEND_USDC_TOKEN, BORROW_USDC_TOKENS, isBorrowUsdc, CONTRACTS, DEFAULT_TOKENS, OPERATOR, fmtAmount, isG, short, tokenByContract, type TokenInfo } from "@/lib/config";
 import { friendlyError, type Phase, type PrivateAccount, type PrivateView } from "@/lib/client/engine";
 import { burnerSecret } from "@/lib/client/signers";
 import { passkeyRecoverySecret, removePasskeyWallet } from "@/lib/client/passkey-wallet";
@@ -716,7 +716,7 @@ function AssetTable({ ws, subject }: { ws: Workspace; subject: string }) {
           {tableTokens.map((t) => {
             const u = t.underlyingSymbol;
             const isBorrow = isBorrowUsdc(t.contract);
-            const b = isBorrow ? bals.find((x) => x.code === "USDC" && x.issuer === t.issuer) : bals.find((x) => x.code === u && !x.issuer);
+            const b = publicBalanceFor(bals, t);
             const id = isBorrow ? `a:borrow-usdc:${t.contract}` : u === "XLM" ? "a:xlm" : `a:${u}`;
             return (
               <Row key={t.contract} sym={u} badge={isBorrow ? (t.contract === BORROW_BLEND_USDC_TOKEN.contract ? "Blend Borrow" : "XOXNO Borrow") : undefined} name={`${tokenName(t)} · public`} token={t} units={acct.data ? BigInt(b?.amount ?? "0") : null} spendLabel="Balance"

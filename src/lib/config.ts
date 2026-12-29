@@ -197,3 +197,12 @@ export const BORROW_TOKENS: TokenInfo[] = [BORROW_XLM_TOKEN, BORROW_USDC_TOKEN, 
 /** Both confidential USDC tokens used by Borrow: Circle Testnet USDC (XOXNO) and Blend Testnet USDC (Blend v2.1). */
 export const BORROW_USDC_TOKENS: TokenInfo[] = [BORROW_USDC_TOKEN, BORROW_BLEND_USDC_TOKEN];
 export const isBorrowUsdc = (contract: string) => BORROW_USDC_TOKENS.some((t) => t.contract === contract);
+
+/** Public balance for one specific token. Several USDC assets share a symbol, so never match on the symbol alone.
+ * The account API appends one entry with a null issuer per default token, read from that token's underlying contract.
+ * Borrow USDC (Blend and Circle) is matched by its own issuer. */
+export function publicBalanceFor<B extends { code: string; issuer: string | null; amount: string }>(balances: readonly B[] | undefined, t: TokenInfo): B | undefined {
+  if (!balances) return undefined;
+  if (isBorrowUsdc(t.contract)) return balances.find((b) => b.code === t.underlyingSymbol && b.issuer === t.issuer);
+  return balances.find((b) => b.code === t.underlyingSymbol && !b.issuer);
+}
