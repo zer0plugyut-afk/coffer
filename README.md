@@ -100,7 +100,6 @@ Coffer is a hackathon prototype and runs on **Stellar Testnet only**. The transa
 | **Privacy** | Amounts are encrypted, but sender and recipient addresses, timing, shield and unshield amounts, and batch totals are public. |
 | **Auditor** | Coffer's Testnet auditor (ID 0) can read personal wallets' private transfers and balances. |
 | **Server storage** | The indexer, Safe proposals and swap requests use a single SQLite database. Run one server instance with persistent storage. |
-| **Retired prototype** | [`contracts/earn-evm`](contracts/earn-evm/README.md) is an earlier Earn prototype on Ethereum Sepolia. Current Earn and Borrow run entirely on Stellar, and you don't need to build or configure that folder. |
 | **Deployment scripts** | Several one-time setup scripts use paths and files from the original development machine. Running the app against the existing deployment doesn't need them. See [Build and deploy contracts](#build-and-deploy-contracts). |
 
 ## Features
@@ -628,21 +627,6 @@ All variables are optional for starting the app locally; defaults point at publi
 | `BASE` | Base URL of the Coffer server tested by `scripts/e2e-safe.mjs`. Defaults to `http://localhost:3311`. |
 | `COFFER_SECRETS_DIR` | Folder read by `scripts/e2e-swap.mjs` and `scripts/e2e-maker-bot.mjs` for the operator and test-wallet keys. Defaults to `../coffer-secrets/` beside the repo. End the path with `/`. |
 
-**Retired Ethereum Sepolia prototype (not needed to run Coffer)**
-
-| Variable | Purpose |
-| --- | --- |
-| `SEPOLIA_RPC_URL` | Sepolia RPC URL for `contracts/earn-evm`. If unset, the scripts use Alchemy with `ALCHEMY_API_KEY`. |
-| `ALCHEMY_API_KEY` | Server secret. Alchemy key for the retired Sepolia prototype and `scripts/setup-earn.mjs`. |
-| `COFFER_EARN_KEY` | Server secret. Private key of the Sepolia wallet that signs for the retired prototype. |
-| `COFFER_EARN_KEY_FILE` | Path to a file holding that Sepolia private key, used when `COFFER_EARN_KEY` is unset. |
-| `PK` | Server secret. Private key read by the Foundry deploy script in `contracts/earn-evm`. |
-| `WAIT_S` | Seconds `contracts/earn-evm/verify.mjs` waits between deposit and redeem. Defaults to `180`. |
-
-Next.js itself sets `NEXT_RUNTIME`; you don't need to set it.
-
-The standalone scripts below use the process environment and don't automatically read `.env.local`. To run one with that file, pass Node's `--env-file=.env.local` option before the script name, for example `node --env-file=.env.local scripts/e2e-safe.mjs`.
-
 ### Build and deploy contracts
 
 Build and test Coffer's Rust contracts from the repository root:
@@ -685,7 +669,7 @@ After a manual deployment, update the matching entry in `src/lib/deployment.json
 
 1. `node scripts/setup-testnet.mjs` creates and funds an operator, deploys the auditor registry from OpenZeppelin's existing Testnet code, deploys cXLM through the OpenZeppelin factory and uploads the Safe WASM.
 2. `node scripts/deploy-test-tokens.mjs` deploys missing test tokens and their confidential wrappers. Its first deployment created Coffer-mintable versions of all four tokens; USDC and USDT were later moved to classic Stellar assets by `scripts/migrate-tidepool-tokens.mjs`.
-3. `node --experimental-strip-types scripts/setup-earn.mjs` sets up the Earn batcher and share tokens. It also performs the retired Sepolia setup.
+3. `node --experimental-strip-types scripts/setup-earn.mjs` sets up the Earn batcher and share tokens.
 4. `node --experimental-strip-types scripts/setup-borrow.mjs` sets up Circle Testnet USDC and configures Borrow for Blend Testnet v2.1 and XOXNO Lending.
 5. Deploy the Swap contract with the command above and record it under `swap.contract`.
 
@@ -736,7 +720,6 @@ coffer/
 │   ├── coffer-safe/            # M-of-N Safe smart account (Rust)
 │   ├── coffer-swap/            # swap settler (Rust)
 │   ├── coffer-test-token/      # SEP-41 mintable test token (Rust)
-│   ├── earn-evm/               # retired Ethereum Sepolia Earn prototype
 │   └── wasm/                   # prebuilt contract WASM
 ├── public/
 │   ├── brand/                  # Blend, DeFindex and XOXNO logos

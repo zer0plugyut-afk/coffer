@@ -2,15 +2,13 @@
  * One-time setup for Coffer Earn (idempotent). Secrets live in /workspace/coffer-secrets (never printed).
  *  Stellar Testnet: a dedicated Earn batcher account, Tidepool USDC trustlines, a faucet float on the operator,
  *  the EARN share token (Coffer test token, batcher is admin) and its confidential wrapper cEARN, batcher registered
- *  on cUSDC (Tidepool) and cEARN.  Sepolia: a dedicated Coffer Earn wallet, funded with a little ETH and made a
- *  minter of Tidepool's test USDC/USDT (for the liquidity top-up). Public ids go to src/lib/deployment.json "earn".
+ *  on cUSDC (Tidepool) and cEARN. Public ids go to src/lib/deployment.json "earn".
  */
 import fs from "node:fs";
 import crypto from "node:crypto";
 import { Address, Asset, BASE_FEE, Contract, Horizon, Keypair, Networks, Operation, TransactionBuilder, nativeToScVal, rpc, xdr } from "@stellar/stellar-sdk";
 import { ChainClient, CircuitProver, addressToField, buildRegisterWitness, deriveKeys, deriveSk, keypairSigner, sep53Payload, skSigningMessage, submitRegister } from "stellar-confidential-token-sdk";
 import { loadCircuit } from "stellar-confidential-token-sdk/proving/artifacts";
-import { ethers } from "ethers";
 
 const OUT = "src/lib/deployment.json";
 const SEC = "/workspace/coffer-secrets/";
@@ -79,17 +77,5 @@ for (const t of [E.cUsdc, E.cEarn]) {
 }
 await prover.destroy();
 E.fromLedger ??= (await server.getLatestLedger()).sequence - 200;
-// 5. Sepolia wallet
-const evm = JSON.parse(fs.readFileSync("/workspace/coffer-earn-evm/deployment.sepolia.json", "utf8"));
-if (!sec.evmKey) { sec.evmKey = ethers.Wallet.createRandom().privateKey; saveSec(); }
-const p = new ethers.JsonRpcProvider("https://eth-sepolia.g.alchemy.com/v2/" + process.env.ALCHEMY_API_KEY, 11155111, { staticNetwork: true });
-const me = new ethers.Wallet(sec.evmKey, p), tp = new ethers.Wallet(fs.readFileSync(SEC + "sepolia-tidepool.key", "utf8").trim(), p);
-E.evmWallet = me.address;
-if ((await p.getBalance(me.address)) < ethers.parseEther("0.02")) { const t = await tp.sendTransaction({ to: me.address, value: ethers.parseEther("0.05") }); await t.wait(); E.evmFundTx = t.hash; log("evm funded", t.hash); }
-for (const [k, a] of [["usdc", evm.contracts.usdc], ["usdt", evm.contracts.usdt]]) {
-  const c = new ethers.Contract(a, ["function isMinter(address) view returns (bool)", "function setMinter(address,bool)"], tp);
-  if (!(await c.isMinter(me.address))) { const t = await c.setMinter(me.address, true); await t.wait(); E[k + "MinterTx"] = t.hash; log("minter", k, t.hash); }
-}
-E.sepolia = { chainId: 11155111, ...evm.contracts, market: evm.market };
 save();
-log("done", JSON.stringify({ batcher: E.batcher, cEarn: E.cEarn, evmWallet: E.evmWallet }));
+log("done", JSON.stringify({ batcher: E.batcher, cEarn: E.cEarn }));
