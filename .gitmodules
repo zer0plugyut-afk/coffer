@@ -1,9 +1,0 @@
-[submodule "contracts/earn-evm/lib/forge-std"]
-	path = contracts/earn-evm/lib/forge-std
-	url = https://github.com/foundry-rs/forge-std
-[submodule "contracts/earn-evm/lib/morpho-blue"]
-	path = contracts/earn-evm/lib/morpho-blue
-	url = https://github.com/morpho-org/morpho-blue
-[submodule "contracts/earn-evm/lib/vault-v2"]
-	path = contracts/earn-evm/lib/vault-v2
-	url = https://github.com/morpho-org/vault-v2
