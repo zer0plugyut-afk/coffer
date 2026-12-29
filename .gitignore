@@ -8,6 +8,7 @@ contracts/target
 fx.tmp.sh
 .env
 .env*
+!.env.example
 public/vendor
 *.pem
 *.key

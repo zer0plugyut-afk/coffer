@@ -38,12 +38,13 @@ Object.assign(B, {
   venues: {
     blend: {
       name: "Blend",
-      subtitle: "Testnet V2b Lending Pool",
-      pool: "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW",
-      oracle: "CCBTMXJW4BCEX2YCCOHQ5RX2C5CS6U4FZAYXFAL7LCB7GSAIHYVW4QLE",
+      subtitle: "Testnet v2.1 Lending Pool",
+      pool: "CB3447A446DY3USGWPIDXTNQHF5EX24XDQA2EN6TAZP62JTPBTNOA52Q",
+      oracle: "CAZOKR2Y5E2OSWSIBRVZMJ47RUTQPIGVWSAQ2UISGAVC46XKPGDG5PKI",
       url: "https://www.blend.capital",
       llamaSlug: "blend-pools-v2",
       logo: "/brand/blend.webp",
+      backstop: "CBGSFY6NR5TSCQJH5EGVMCFTHLZBCAO7YPIW426WSD46V3TESPA3U6DI",
     },
     xoxno: {
       name: "XOXNO Lending",

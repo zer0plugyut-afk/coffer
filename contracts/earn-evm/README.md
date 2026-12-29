@@ -1,5 +1,8 @@
 # Coffer Earn on Ethereum Sepolia
 
+> **Retired prototype.** Current Coffer Earn and Borrow run natively on Stellar Testnet. This folder is kept for reference and is not needed to run Coffer.
+
+
 This folder holds the Ethereum Sepolia side of Earn. Funds reach Sepolia from Stellar through NEAR Intents (via [Tidepool](https://www.usetidepool.tech), the testnet version of NEAR Intents).
 
 Earn deposits go into the **Coffer Earn USDC** vault (`cfEARN-USDC`), a Morpho VaultV2 that holds NEAR Intents testnet USDC. The vault lends that USDC through a Morpho market adapter into a Morpho Blue market, where USDC is lent against USDT collateral. The market uses a fixed 1:1 price oracle, Morpho's AdaptiveCurveIrm interest model and an 86% liquidation threshold (LLTV). A test borrower keeps the market about 90% borrowed, so the vault earns real interest.
@@ -62,4 +65,4 @@ node stats.mjs     # vault size, share price, market utilization and APYs
 node verify.mjs    # deposit 100 USDC, wait, accrue interest, redeem
 ```
 
-Coffer's Earn batcher uses the helpers in `earn.mjs` to deposit into and redeem from the vault.
+The earlier Earn batcher used the helpers in `earn.mjs` to deposit into and redeem from this vault.
