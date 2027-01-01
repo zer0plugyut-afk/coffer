@@ -675,7 +675,7 @@ After a manual deployment, update the matching entry in `src/lib/deployment.json
 
 The setup scripts are mostly idempotent: on the committed `deployment.json` they reuse existing contracts. Several of them read fixed paths under `/workspace/coffer-secrets/`, and the Earn and token-migration scripts also need a classic-asset issuer key and other files from the original development setup. Adapt those paths and create the directories before deploying your own copy. To point the app at a new deployment, review all of `src/lib/deployment.json`, including the Blend USDC wrapper and the Earn and Borrow venue entries.
 
-The confidential tokens, verifier, factory and auditor registry come from [OpenZeppelin stellar-confidential](https://github.com/OpenZeppelin/stellar-contracts); Blend, DeFindex and XOXNO are third-party Testnet contracts. Their source is not part of this repository. The retired Sepolia prototype has its [own build instructions](contracts/earn-evm/README.md) and needs Foundry only if you rebuild it.
+The confidential tokens, verifier, factory and auditor registry come from [OpenZeppelin stellar-confidential](https://github.com/OpenZeppelin/stellar-contracts); Blend, DeFindex and XOXNO are third-party Testnet contracts. Their source is not part of this repository.
 
 ### Tests
 
